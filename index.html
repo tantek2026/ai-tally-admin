@@ -112,6 +112,85 @@
     .filters input { min-width:0; flex:1 1 140px; }
     table.ev, table.sum { font-size:12px; }
   }
+
+  /* ---------- Mode HP (v33): bilah atas berjudul menu, navigasi bawah 5 tombol, menu lengkap layar penuh ---------- */
+  #mnav, #msheet, #mtitle, #mseg { display:none; }
+  /* Tablet di aplikasi (mode HP dipaksa, layar lebar): kartu & menu lebih banyak kolom. */
+  @media (min-width: 761px) {
+    html.mob .kpis { grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); }
+    html.mob #msheet .mgrid { grid-template-columns:repeat(4, 1fr); }
+    html.mob #mnav { justify-content:center; }
+    html.mob #mnav button { max-width:200px; }
+  }
+  @media (max-width: 760px) {
+    body { height:100dvh; }
+    header { flex-wrap:nowrap; padding:8px 10px; gap:8px; position:sticky; top:0; z-index:20; }
+    header > div:first-child { display:none; }
+    #mtitle { display:block; font-size:17px; font-weight:700; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #status { display:none; }
+    #logoutBtn { display:none; }
+    #refreshBtn { padding:8px 12px; }
+    .tabs { display:none; }
+    main { padding-bottom:64px; }
+    body.tab-track #map, body.tab-vh #map, body.tab-fleet #map { flex:0 0 42vh; }
+    #mnav { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:1500; background:#fff; border-top:1px solid var(--line); padding:4px 4px calc(4px + env(safe-area-inset-bottom)); }
+    #mnav button { flex:1; background:#fff; color:var(--muted); border-radius:10px; padding:6px 2px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11.5px; font-weight:600; min-height:52px; position:relative; }
+    #mnav button .ic { font-size:20px; line-height:1; }
+    #mnav button.on { color:var(--teal); background:var(--teal-soft); }
+    #mnav .bdg { position:absolute; top:2px; right:calc(50% - 22px); background:var(--bad); color:#fff; border-radius:999px; font-size:10px; padding:0 5px; line-height:16px; }
+    #msheet.open { display:flex; position:fixed; inset:0; z-index:1900; background:var(--bg); flex-direction:column; }
+    #msheet .mhead { display:flex; align-items:center; gap:8px; padding:12px; background:#fff; border-bottom:1px solid var(--line); }
+    #msheet .mhead b { flex:1; font-size:17px; }
+    #msheet .mbody { overflow:auto; padding:8px 12px 24px; }
+    #msheet h4 { margin:14px 2px 6px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+    #msheet .mgrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    #msheet .mgrid button { background:#fff; color:var(--ink); border:1px solid var(--line); min-height:56px; text-align:left; padding:10px 12px; font-size:14.5px; border-radius:12px; }
+    #msheet .mgrid button.on { border-color:var(--teal); background:var(--teal-soft); color:var(--teal); }
+    #msheet .mgrid button .c { color:var(--bad); font-size:12px; margin-left:4px; }
+    .acct, .note { padding:12px; }
+    .acct .btns button, .filters button { min-height:40px; padding:8px 12px; }
+    .acct input, .acct select, .acct textarea, .filters input, .filters select { font-size:16px; min-height:42px; }
+    table.ev, table.sum { display:block; overflow-x:auto; max-width:100%; }
+    .kpis { grid-template-columns:1fr 1fr; }
+  }
+
+  /* ---------- Admin HP disederhanakan (kanvas #32–37): segmen, Beranda, landscape ---------- */
+  @media (max-width: 760px) {
+    #mseg:not(:empty) { display:flex; gap:6px; padding:8px 10px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:6; }
+    #mseg button { flex:1; min-height:44px; background:#eef2f4; color:var(--ink); font-size:15px; font-weight:700; border-radius:10px; }
+    #mseg button.on { background:var(--teal); color:#fff; }
+    #msheet .mlist { background:#fff; border-radius:14px; overflow:hidden; }
+    #msheet .mlist button { width:100%; display:flex; align-items:center; gap:12px; background:#fff; color:var(--ink); border-top:1px solid #eef2f4; border-radius:0; min-height:62px; padding:8px 14px; text-align:left; font-weight:400; }
+    #msheet .mlist button:first-child { border-top:0; }
+    #msheet .mlist .mi { font-size:22px; width:28px; text-align:center; }
+    #msheet .mlist .mt { flex:1; }
+    #msheet .mlist .mt b { font-size:16px; display:block; }
+    #msheet .mlist .mt span { font-size:13px; color:var(--muted); }
+    #msheet .mlist .mb { background:var(--bad); color:#fff; border-radius:999px; font-size:12px; font-weight:700; padding:1px 8px; }
+    #msheet .mlist .mgo { font-size:22px; color:#8a97a0; }
+    .hsec { padding:12px 12px 4px; font-size:12px; font-weight:700; letter-spacing:.05em; color:var(--muted); }
+    .htodo { display:flex; align-items:center; gap:12px; margin:6px 12px; min-height:62px; padding:10px 14px; border-radius:14px; width:calc(100% - 24px); text-align:left; color:var(--ink); font-weight:400; }
+    .htodo .n { min-width:34px; height:34px; border-radius:17px; color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; }
+    .htodo .tx { flex:1; } .htodo .tx b { font-size:15px; display:block; } .htodo .tx span { font-size:13px; color:var(--muted); }
+    .hkpi { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:6px 12px 14px; }
+    .hkpi button { min-height:88px; background:#fff; color:var(--ink); border-radius:14px; text-align:left; padding:10px 14px; box-shadow:0 1px 2px rgba(0,0,0,.06); font-weight:400; }
+    .hkpi .v { font-size:26px; font-weight:700; } .hkpi .l { font-size:13px; color:var(--muted); }
+    .hok { margin:6px 12px; padding:14px; border-radius:14px; background:var(--teal-soft); color:var(--teal); font-weight:600; }
+  }
+  /* Landscape (tablet / HP miring): menu jadi lajur kiri; Beranda 2 kolom; peta di kiri, daftar di kanan. */
+  @media (orientation: landscape) and (min-width: 640px) {
+    html.mob body { padding-left:96px; }
+    html.mob #mnav { top:0; bottom:0; right:auto; width:96px; flex-direction:column; justify-content:flex-start; gap:6px; padding:12px 8px; border-top:0; border-right:1px solid var(--line); }
+    html.mob #mnav button { flex:0 0 auto; min-height:76px; max-width:none; font-size:12.5px; }
+    html.mob main { padding-bottom:0; }
+    html.mob body.tab-track main, html.mob body.tab-fleet main, html.mob body.tab-vh main { flex-direction:row-reverse; }
+    html.mob body.tab-track #map, html.mob body.tab-fleet #map, html.mob body.tab-vh #map { flex:1 1 auto; border-top:0; }
+    html.mob body.tab-track aside, html.mob body.tab-fleet aside, html.mob body.tab-vh aside { flex:0 0 420px; width:420px; border-left:1px solid var(--line); }
+    html.mob #homeView .hwrap { display:flex; gap:8px; align-items:flex-start; }
+    html.mob #homeView .hcol { flex:1; min-width:0; }
+    html.mob .hkpi { grid-template-columns:1fr 1fr; }
+    html.mob .hkpi button { min-height:120px; } html.mob .hkpi .v { font-size:34px; }
+  }
 </style>
 </head>
 <body class="tab-track">
@@ -126,11 +205,19 @@
   </form>
 </div>
 
+<nav id="mnav" aria-label="Menu utama admin">
+  <button data-m="home"><span class="ic">▦</span>Beranda<span class="bdg" data-b="home" hidden></span></button>
+  <button data-m="lap"><span class="ic">🚚</span>Lapangan<span class="bdg" data-b="lap" hidden></span></button>
+  <button data-m="kt"><span class="ic">▣</span>Kontainer</button>
+  <button data-m="menu"><span class="ic">☰</span>Lainnya<span class="bdg" data-b="menu" hidden></span></button>
+</nav>
+<div id="msheet" role="dialog" aria-label="Menu lainnya"><div class="mhead"><b>Lainnya</b><button data-m="close">Tutup ✕</button></div><div class="mbody"></div></div>
 <header>
   <div>
     <h1>Pelacakan HP Sopir</h1>
     <div class="sub">Posisi berasal dari HP yang menjalankan pelacakan, bukan GPS kendaraan • waktu WIT</div>
   </div>
+  <div id="mtitle">Admin</div>
   <div class="spacer"></div>
   <span id="status">—</span>
   <button id="refreshBtn">Muat ulang</button>
@@ -143,8 +230,10 @@
       <div class="tgrp"><span class="tlbl">Lapangan</span><button id="tabFleet">Armada <span id="fleetCount"></span></button><button id="tabTrack" class="on">Pelacakan</button><button id="tabVh">Kendaraan</button></div>
       <div class="tgrp"><span class="tlbl">Data master</span><button id="tabWh">Gudang</button><button id="tabIt">Barang</button></div>
       <div class="tgrp"><span class="tlbl">Pengguna</span><button id="tabAcct">Akun <span id="pendingCount"></span></button><button id="tabFace">Wajah <span id="faceCount"></span></button><button id="tabAdm">Admin</button><button id="tabAkt">Aktivitas</button></div>
-      <div class="tgrp"><span class="tlbl">Sistem</span><button id="tabRel">Rilis APK &amp; reset</button><button id="tabGuide">Panduan</button></div>
+      <div class="tgrp"><span class="tlbl">Sistem</span><button id="tabHome" style="display:none">Beranda</button><button id="tabRel">Rilis APK &amp; reset</button><button id="tabGuide">Panduan</button></div>
     </div>
+    <div id="mseg"></div>
+    <div id="homeView" class="panel"></div>
     <div id="acctView"></div>
     <div id="sumView" class="panel"></div>
     <div id="ssView" class="panel"></div>
@@ -191,6 +280,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const $ = id => document.getElementById(id);
 
 let map, layers, trips = [], selected = null, timer = null, profiles = new Map();
+let ptCache = { range: null, byKey: new Map(), lastRecv: null, fullAt: 0 };
 const who = id => profiles.get(id)?.full_name || "HP anonim (uji) " + id.slice(0, 8);
 
 function initMap() {
@@ -246,20 +336,34 @@ async function load() {
     const sessions = await fetchAll("track_sessions", "id,owner_id,tally_session_id,trip_id,started_at,stopped_at,stop_reason,received_at",
       q => q.or(`started_at.gte.${since},stopped_at.is.null,stopped_at.gte.${since}`).order("started_at", { ascending: false }));
     const ids = sessions.map(s => s.id);
-    let points = [];
-    for (let i = 0; i < ids.length; i += 100) {
-      const chunk = ids.slice(i, i + 100);
-      points.push(...await fetchAll("track_points", "track_id,latitude,longitude,accuracy_m,provider,captured_at,received_at",
-        q => q.in("track_id", chunk).gte("captured_at", since).order("captured_at", { ascending: true })));
-    }
+    // Titik GPS: muat penuh hanya sekali per rentang; penyegaran 30 dtk mengambil titik yang BARU DITERIMA saja
+    // (received_at > terakhir), paralel per 100 rute. Sebelumnya semua titik 7 hari diunduh ulang tiap 30 dtk.
+    const PT = "track_id,latitude,longitude,accuracy_m,provider,captured_at,received_at";
+    const full = ptCache.range !== $("range").value || !ptCache.lastRecv || Date.now() - ptCache.fullAt > 30 * 60e3;
+    if (full) ptCache = { range: $("range").value, byKey: new Map(), lastRecv: null, fullAt: Date.now() };
+    const chunks = [];
+    for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
+    const recvFrom = ptCache.lastRecv ? new Date(Date.parse(ptCache.lastRecv) - 10e3).toISOString() : null; // 10 dtk tumpang-tindih
+    const got = await Promise.all(chunks.map(chunk => fetchAll("track_points", PT, q => {
+      q = q.in("track_id", chunk).gte("captured_at", since);
+      if (recvFrom) q = q.gte("received_at", recvFrom);
+      return q.order("captured_at", { ascending: true });
+    })));
+    got.flat().forEach(p => {
+      ptCache.byKey.set(p.track_id + "|" + p.captured_at, p);
+      if (!ptCache.lastRecv || p.received_at > ptCache.lastRecv) ptCache.lastRecv = p.received_at;
+    });
+    const sinceMs = Date.parse(since), idSet = new Set(ids);
+    const points = [...ptCache.byKey.values()].filter(p => idSet.has(p.track_id) && Date.parse(p.captured_at) >= sinceMs)
+      .sort((a, b) => Date.parse(a.captured_at) - Date.parse(b.captured_at));
     const byTrack = new Map(ids.map(id => [id, []]));
     points.forEach(p => byTrack.get(p.track_id)?.push(p));
     const now = Date.now();
     const tripIds = [...new Set(sessions.map(s => s.trip_id).filter(Boolean))];
     const tripInfo = new Map();
-    for (let i = 0; i < tripIds.length; i += 100) {
-      (await fetchAll("trips", "id,vehicle,origin,destination,trip_kind,empty_segment,status", q => q.in("id", tripIds.slice(i, i + 100)))).forEach(t => tripInfo.set(t.id, t));
-    }
+    const tripChunks = [];
+    for (let i = 0; i < tripIds.length; i += 100) tripChunks.push(tripIds.slice(i, i + 100));
+    (await Promise.all(tripChunks.map(c => fetchAll("trips", "id,vehicle,origin,destination,trip_kind,empty_segment,status", q => q.in("id", c))))).flat().forEach(t => tripInfo.set(t.id, t));
     trips = sessions.map(s => {
       const pts = byTrack.get(s.id) || [];
       const last = pts[pts.length - 1] || null;
@@ -1573,6 +1677,14 @@ async function renderContainers() {
 
   const view = $("ktView");
   const rerender = async () => { await renderContainers(); };
+  // HP: formulir panjang dilipat; rencana bongkar & kartu kontainer tampil lebih dulu.
+  if (isPhone()) {
+    const hideDir = !ktEdit && !ktPrefill;
+    view.insertAdjacentHTML("afterbegin", `<div class="filters"><button data-open="ktDir" ${hideDir ? "" : "hidden"}>＋ Arahan</button><button data-open="ktShip">＋ Input per kapal</button></div>`);
+    if (hideDir) $("ktDir").style.display = "none";
+    $("ktShip").style.display = "none";
+    view.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { const f = $(b.dataset.open); f.style.display = f.style.display === "none" ? "" : "none"; if (f.style.display !== "none") f.scrollIntoView({ behavior: "smooth" }); });
+  }
   const fail = async (msg, error) => { if (await sessionLost(error)) return; msg.textContent = "Gagal: " + error.message; };
 
   // log perubahan arahan yang sedang diubah
@@ -1905,6 +2017,119 @@ function renderGuide() {
     || '<div class="acct meta">Tidak ditemukan. Coba kata lain.</div>';
 }
 
+
+// ---------- Mode HP: judul menu, navigasi bawah, menu lengkap (menyalin tombol tab yang ada; isi & hak akses tetap) ----------
+// Tampilan HP juga dipakai di dalam aplikasi Android (termasuk tablet, mis. Huawei MatePad) dan di layar sentuh ≤ 900 px,
+// bukan hanya layar ≤ 760 px. Caranya: aturan CSS "(max-width: 760px)" dijadikan berlaku untuk semua ukuran.
+const FORCE_MOBILE = !!window.AITallyApp || /[?&]hp\b/.test(location.search) ||
+  (window.matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) <= 900);
+if (FORCE_MOBILE) {
+  for (const s of document.styleSheets) {
+    let rules; try { rules = s.cssRules; } catch (_) { continue; } // lembar gaya luar (Leaflet) tidak boleh dibaca: lewati
+    for (const r of rules) if (r.media && /max-width:\s*760px/.test(r.media.mediaText)) r.media.mediaText = "all";
+  }
+  document.documentElement.classList.add("mob");
+}
+const isPhone = () => FORCE_MOBILE || window.matchMedia("(max-width: 760px)").matches;
+const TAB_BTN = { sum: "tabSum", track: "tabTrack", acct: "tabAcct", ss: "tabSs", wh: "tabWh", vh: "tabVh", it: "tabIt", face: "tabFace", fleet: "tabFleet", adm: "tabAdm", rel: "tabRel", ph: "tabPh", kt: "tabKt", akt: "tabAkt", guide: "tabGuide", home: "tabHome" };
+const tabLabel = n => ($(TAB_BTN[n])?.childNodes[0]?.textContent || n).trim();
+// Kelompok yang tampil sebagai pilihan di atas (segmen) pada HP; isi tiap tab tetap sama dengan versi PC.
+const MSEG = {
+  lap: { title: "Lapangan", tabs: [["fleet", "Mobil"], ["track", "Peta"], ["ss", "Tally"]] },
+  orang: { title: "Akun & persetujuan", tabs: [["acct", "Akun"], ["face", "Wajah & absen"]] },
+  master: { title: "Data master", tabs: [["it", "Barang"], ["wh", "Gudang"], ["vh", "Kendaraan"]] },
+  lapor: { title: "Laporan & arsip", tabs: [["sum", "Ringkasan"], ["ph", "Foto"]] },
+};
+const segOf = name => Object.keys(MSEG).find(g => MSEG[g].tabs.some(([k]) => k === name));
+let lastLap = "fleet";
+const num = id => Number((($(id)?.textContent || "").match(/\d+/) || [0])[0]);
+function mobileSync(name) {
+  const g = segOf(name);
+  if (g === "lap") lastLap = name;
+  $("mtitle").textContent = name === "home" ? "Beranda" : g ? MSEG[g].title : name === "rel" ? "Pembaruan & reset" : name === "adm" ? "Admin & hak akses" : tabLabel(name);
+  const navKey = name === "home" ? "home" : g === "lap" ? "lap" : name === "kt" ? "kt" : "menu";
+  document.querySelectorAll("#mnav [data-m]").forEach(b => b.classList.toggle("on", b.dataset.m === navKey));
+  $("mseg").innerHTML = isPhone() && g ? MSEG[g].tabs.map(([k, l]) => `<button data-seg="${k}" class="${k === name ? "on" : ""}">${l}</button>`).join("") : "";
+  $("mseg").querySelectorAll("[data-seg]").forEach(b => b.onclick = () => showTab(b.dataset.seg));
+  const fl = num("fleetCount"), people = num("pendingCount") + num("faceCount");
+  const set = (k, n) => { const e = document.querySelector(`#mnav [data-b=${k}]`); if (e) { e.hidden = !n; e.textContent = n; } };
+  set("lap", fl); set("menu", people); set("home", 0);
+}
+function openMenuSheet() {
+  const cur = (document.body.className.match(/tab-(\w+)/) || [])[1];
+  const people = num("pendingCount") + num("faceCount");
+  const G = [
+    ["Orang", [["👤", "Akun & persetujuan", "buat akun, setujui, nonaktifkan, wajah", "acct", people], ["🟢", "Aktivitas", "siapa aktif, versi HP", "akt", 0]]],
+    ["Data", [["📦", "Data master", "barang • gudang • kendaraan", "it", 0], ["📄", "Laporan & arsip", "ringkasan per periode, foto bukti", "sum", 0]]],
+    ["Sistem", [["⬆️", "Pembaruan aplikasi", "umumkan APK, tautan pasang", "rel", 0], ["🔐", "Admin & hak akses", IS_OWNER ? "tambah / cabut admin" : "khusus owner", "adm", 0],
+      ["🗑️", "Reset data", IS_OWNER ? "hapus data uji / transaksi" : "khusus owner", "rel#reset", 0], ["❓", "Panduan", "cara pakai admin", "guide", 0]]],
+    ["Akun saya", [["⟳", "Muat ulang data", "", "__refresh", 0], ["⎋", "Keluar", "", "__logout", 0]]],
+  ];
+  $("msheet").querySelector(".mbody").innerHTML = G.map(([label, rows]) => `<h4>${label}</h4><div class="mlist">${rows.map(([ic, ti, sub, go, n]) =>
+    `<button data-go="${go}" ${go.split("#")[0] === cur || (go === "acct" && cur === "face") || (go === "it" && ["wh", "vh"].includes(cur)) || (go === "sum" && cur === "ph") ? 'style="background:var(--teal-soft)"' : ""}><span class="mi">${ic}</span><span class="mt"><b>${ti}</b>${sub ? `<span>${sub}</span>` : ""}</span>${n ? `<span class="mb">${n}</span>` : ""}<span class="mgo">›</span></button>`).join("")}</div>`).join("");
+  $("msheet").querySelectorAll("[data-go]").forEach(b => b.onclick = async () => {
+    $("msheet").classList.remove("open");
+    const go = b.dataset.go;
+    if (go === "__logout") return $("logoutBtn").click();
+    if (go === "__refresh") return $("refreshBtn").click();
+    await showTab(go.split("#")[0]);
+    if (go === "rel#reset") setTimeout(() => $("resetBox")?.scrollIntoView({ behavior: "smooth" }), 300);
+  });
+  $("msheet").classList.add("open");
+}
+// Beranda (HP): "Perlu tindakan" (hanya yang ada) + angka hari ini. Setiap baris membuka tempatnya.
+async function renderHome() {
+  const box = $("homeView");
+  const nowWit = new Date(Date.now() + 9 * 3600e3);
+  const today = new Date(Date.UTC(nowWit.getUTCFullYear(), nowWit.getUTCMonth(), nowWit.getUTCDate()) - 9 * 3600e3).toISOString();
+  const cnt = q => q.then(r => r.error ? 0 : (r.count || 0), () => 0);
+  if (!profiles.size) await loadProfiles().catch(() => {});
+  const [enr, att, chg, trips3, sess, prog, act, rel] = await Promise.all([
+    cnt(sb.from("face_enrollments").select("id", { count: "exact", head: true }).eq("status", "MENUNGGU")),
+    cnt(sb.from("attendance").select("id", { count: "exact", head: true }).eq("status", "MENUNGGU_VERIFIKASI")),
+    cnt(sb.from("trip_destination_changes").select("id", { count: "exact", head: true }).eq("status", "MENUNGGU")),
+    fetchAll("trips", "id,driver_user_id,status,created_at", q => q.gte("created_at", new Date(Date.now() - 14 * 864e5).toISOString()).order("created_at", { ascending: false })).catch(() => []),
+    fetchAll("tally_sessions", "mode,sacks,cartons,started_at,closed_at", q => q.or(`started_at.gte.${today},closed_at.is.null`)).catch(() => []),
+    sb.from("container_progress").select("status,koli_in,koli_out").then(r => r.data || [], () => []),
+    sb.rpc("admin_activity").then(r => r.data || [], () => []),
+    sb.from("app_releases").select("version_code").eq("active", true).order("version_code", { ascending: false }).limit(1).then(r => r.data?.[0]?.version_code || 0, () => 0),
+  ]);
+  const latestTrip = new Map(); trips3.forEach(tr => { if (tr.driver_user_id && !latestTrip.has(tr.driver_user_id)) latestTrip.set(tr.driver_user_id, tr); });
+  const lt = [...latestTrip.values()];
+  const waitingLoad = lt.filter(tr => tr.status === "SELESAI_KOSONG").length;
+  const onRoad = lt.filter(tr => ["MENUNGGU_BERANGKAT", "DALAM_PERJALANAN", "TIBA"].includes(tr.status)).length;
+  const verNo = r => Number((String(r.app_version || "").match(/^v(\d+)/) || [])[1] || 0);
+  const oldApk = act.filter(r => r.platform === "ANDROID" && rel && verNo(r) && verNo(r) < rel);
+  const waitingAcc = [...profiles.values()].filter(p => p.status === "MENUNGGU").length;
+  const todaySess = sess.filter(s => s.started_at >= today);
+  const colly = m => todaySess.filter(s => s.mode === m).reduce((a, s) => a + (s.sacks || 0) + (s.cartons || 0), 0);
+  const openSess = sess.filter(s => !s.closed_at).length;
+  const sisa = prog.filter(p => p.status === "AKTIF").reduce((a, p) => a + Math.max(0, p.koli_in - p.koli_out), 0);
+  const f = n => Number(n).toLocaleString("id-ID");
+  const todo = [
+    [waitingAcc, "Akun baru menunggu", "setujui sopir / petugas baru", "acct", true],
+    [enr + att, "Wajah & absen perlu dicek", "pendaftaran wajah / absen tidak cocok", "face", true],
+    [chg, "Sopir minta ganti tujuan", "setujui / tolak di Lapangan › Mobil", "fleet", true],
+    [waitingLoad, "Sopir menunggu muat", "mobil kosong siap dimuat", "fleet", false],
+    [oldApk.length, "HP memakai aplikasi lama", oldApk.slice(0, 3).map(r => r.name).join(", ") + (oldApk.length > 3 ? "…" : ""), "akt", false],
+  ].filter(x => x[0] > 0);
+  const kpi = [[onRoad, "mobil di jalan", "fleet"], [f(colly("MUAT")), "colly MUAT hari ini", "ss"], [f(colly("BONGKAR")), "colly BONGKAR hari ini", "ss"], [f(sisa), "colly sisa di kontainer", "kt"], [openSess, "sesi tally berjalan", "ss"]];
+  box.innerHTML = `<div class="hwrap"><div class="hcol"><div class="hsec">PERLU TINDAKAN (${todo.length})</div>` +
+    (todo.length ? todo.map(([n, ti, sub, go, red]) => `<button class="htodo" data-go="${go}" style="background:${red ? "var(--bad-soft)" : "var(--warn-soft)"}"><span class="n" style="background:${red ? "var(--bad)" : "#E0A100"}">${n}</span><span class="tx"><b>${esc(ti)}</b><span>${esc(sub)}</span></span><span style="font-size:22px;color:#8a97a0">›</span></button>`).join("")
+      : '<div class="hok">✓ Tidak ada yang perlu ditindaklanjuti.</div>') +
+    `</div><div class="hcol"><div class="hsec">HARI INI • ${new Date().toLocaleDateString("id-ID", { timeZone: "Asia/Jayapura", weekday: "long", day: "numeric", month: "long" })} WIT</div><div class="hkpi">` +
+    kpi.map(([v, l, go]) => `<button data-go="${go}"><div class="v">${v}</div><div class="l">${l}</div></button>`).join("") + `</div></div></div>
+    <div class="note">Angka dari server (HP mengirim saat online). Ringkasan lengkap per periode: Lainnya › Laporan & arsip.</div>`;
+  box.querySelectorAll("[data-go]").forEach(b => b.onclick = () => showTab(b.dataset.go));
+  const homeBadge = todo.filter(x => x[4]).reduce((a, x) => a + x[0], 0);
+  const e = document.querySelector("#mnav [data-b=home]"); if (e) { e.hidden = !homeBadge; e.textContent = homeBadge; }
+}
+document.querySelectorAll("#mnav [data-m]").forEach(b => b.onclick = () => b.dataset.m === "menu" ? openMenuSheet() : showTab(b.dataset.m === "lap" ? lastLap : b.dataset.m));
+$("msheet").querySelector("[data-m=close]").onclick = () => $("msheet").classList.remove("open");
+// Lencana ikut diperbarui saat angka "menunggu" berubah.
+new MutationObserver(() => mobileSync((document.body.className.match(/tab-(\w+)/) || [])[1] || "track"))
+  .observe(document.querySelector(".tabs"), { subtree: true, childList: true, characterData: true });
+
 // ---------- 034: OWNER & Aktivitas ----------
 let IS_OWNER = true;
 // Tanda aktif halaman admin (komputer/HP admin). Gagal = diam (server belum 034 / offline).
@@ -1940,7 +2165,13 @@ async function renderActivity() {
   const tile = (l, n, c) => `<div class="acct" style="flex:1;min-width:150px"><div class="meta">${l}</div><div style="font-size:24px;font-weight:700;color:${c}">${n}</div></div>`;
   $("aktView").innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap">${tile("Online sekarang (≤ 5 mnt)", online, "#087067")}${tile("HP memakai APK lama", rows.filter(old).length, "#B02020")}${tile("Data belum terkirim", rows.reduce((a, r) => a + (r.unsent || 0), 0), "#764C00")}${tile("Akun belum pernah aktif", rows.filter(r => !r.last_seen).length, "#4A5B67")}</div>
     <div class="filters">${Object.keys(F).map(k => `<button data-f="${k}" class="${k === aktFilter ? "primary" : ""}">${k}</button>`).join("")}<span class="meta" style="align-self:center">diperbarui ${new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Jayapura" })} WIT • otomatis tiap 1 menit</span></div>
-    <div class="acct"><table class="ev"><tr><th></th><th>Nama</th><th>Peran</th><th>Perangkat</th><th>Versi</th><th>Terakhir aktif</th><th>Keterangan</th></tr>
+    ${isPhone() ? shown.map(r => { const m = ageMin(r); return `<div class="acct" style="display:flex;gap:10px;align-items:flex-start">
+      <span style="flex:none;margin-top:5px;width:12px;height:12px;border-radius:6px;background:${m <= 5 ? "#1E9E5A" : m <= 60 ? "#E0A100" : "#B8C2C9"}"></span>
+      <div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:6px"><b>${esc(r.name || "")}</b><span class="pill ${roleCls[r.role] || "off"}">${esc(r.role)}</span></div>
+      <div class="meta">${esc(r.device_name || "perangkat belum tercatat")} • <span style="${old(r) ? "color:#B02020;font-weight:700" : ""}">${esc(r.app_version || "—")}</span></div>
+      <div class="meta">${ago(r)}${r.last_seen ? " • " + esc(wit(r.last_seen)) : ""}</div>
+      ${r.activity || r.unsent ? `<div>${esc(r.activity || "")}${r.unsent ? ` <span class="pill late">${r.unsent} belum terkirim</span>` : ""}</div>` : ""}</div></div>`; }).join("") || '<div class="acct meta">Tidak ada.</div>' : ""}
+    <div class="acct" style="${isPhone() ? "display:none" : ""}"><table class="ev"><tr><th></th><th>Nama</th><th>Peran</th><th>Perangkat</th><th>Versi</th><th>Terakhir aktif</th><th>Keterangan</th></tr>
     ${shown.map(r => { const m = ageMin(r); return `<tr><td><span style="display:inline-block;width:11px;height:11px;border-radius:6px;background:${m <= 5 ? "#1E9E5A" : m <= 60 ? "#E0A100" : "#B8C2C9"}"></span></td>
       <td><b>${esc(r.name || "")}</b><div class="meta">${esc(r.email || "")}</div></td><td><span class="pill ${roleCls[r.role] || "off"}">${esc(r.role)}</span>${r.status && r.status !== "AKTIF" ? ` <span class="pill bad">${esc(r.status)}</span>` : ""}</td>
       <td>${esc(r.device_name || "—")}</td><td style="${old(r) ? "color:#B02020;font-weight:700" : ""}">${esc(r.app_version || "—")}${old(r) ? "<div class='meta'>terbaru v" + latest + "</div>" : ""}</td>
@@ -1953,14 +2184,15 @@ async function renderActivity() {
 }
 
 async function showTab(name) {
-  const views = { sum: "sumView", track: "trackView", acct: "acctView", ss: "ssView", wh: "whView", vh: "vhView", it: "itView", face: "faceView", fleet: "fleetView", adm: "admView", rel: "relView", ph: "phView", kt: "ktView", akt: "aktView", guide: "guideView" };
+  const views = { sum: "sumView", track: "trackView", acct: "acctView", ss: "ssView", wh: "whView", vh: "vhView", it: "itView", face: "faceView", fleet: "fleetView", adm: "admView", rel: "relView", ph: "phView", kt: "ktView", akt: "aktView", guide: "guideView", home: "homeView" };
   document.querySelector("aside").classList.toggle("wide", name === "sum");
   document.body.className = "tab-" + name;
-  webHeartbeat("Admin › " + ($({ sum: "tabSum", track: "tabTrack", acct: "tabAcct", ss: "tabSs", wh: "tabWh", vh: "tabVh", it: "tabIt", face: "tabFace", fleet: "tabFleet", adm: "tabAdm", rel: "tabRel", ph: "tabPh", kt: "tabKt", akt: "tabAkt", guide: "tabGuide" }[name])?.innerText || name).replace(/\s*\(.*$/, "").trim(), false);
+  mobileSync(name);
+  webHeartbeat("Admin › " + ($({ sum: "tabSum", track: "tabTrack", acct: "tabAcct", ss: "tabSs", wh: "tabWh", vh: "tabVh", it: "tabIt", face: "tabFace", fleet: "tabFleet", adm: "tabAdm", rel: "tabRel", ph: "tabPh", kt: "tabKt", akt: "tabAkt", guide: "tabGuide", home: "tabHome" }[name])?.innerText || name).replace(/\s*\(.*$/, "").trim(), false);
   setTimeout(() => map && map.invalidateSize(), 50);
   Object.entries(views).forEach(([k, v]) => {
     $(v).style.display = k === name ? (k === "track" ? "flex" : "block") : "none";
-    $({ sum: "tabSum", track: "tabTrack", acct: "tabAcct", ss: "tabSs", wh: "tabWh", vh: "tabVh", it: "tabIt", face: "tabFace", fleet: "tabFleet", adm: "tabAdm", rel: "tabRel", ph: "tabPh", kt: "tabKt", akt: "tabAkt", guide: "tabGuide" }[k]).classList.toggle("on", k === name);
+    $({ sum: "tabSum", track: "tabTrack", acct: "tabAcct", ss: "tabSs", wh: "tabWh", vh: "tabVh", it: "tabIt", face: "tabFace", fleet: "tabFleet", adm: "tabAdm", rel: "tabRel", ph: "tabPh", kt: "tabKt", akt: "tabAkt", guide: "tabGuide", home: "tabHome" }[k]).classList.toggle("on", k === name);
   });
   try {
     if (name === "acct") renderAccounts();
@@ -1973,6 +2205,7 @@ async function showTab(name) {
     if (name === "ph") { $("phView").innerHTML = '<div class="acct meta">memuat…</div>'; await loadCatalog(); await renderGallery(); }
     if (name === "rel") { $("relView").innerHTML = '<div class="acct meta">memuat…</div>'; await renderReleases(); if (!profiles.size) await loadProfiles().catch(() => {}); await renderReset().catch(e => { const b = $("resetBox"); if (b) b.innerHTML = "<b>Reset data</b><div class=\"meta\">Gagal memuat: " + esc(e.message || e) + "</div>"; }); }
     if (name === "guide") renderGuide();
+    if (name === "home") { $("homeView").innerHTML = '<div class="acct meta">memuat…</div>'; await renderHome(); }
     if (name === "akt") { $("aktView").innerHTML = '<div class="acct meta">memuat…</div>'; await renderActivity(); }
     if (name === "kt") { $("ktView").innerHTML = '<div class="acct meta">memuat…</div>'; await loadCatalog(); if (!profiles.size) await loadProfiles().catch(() => {}); await renderContainers(); }
   } catch (e) {
@@ -2011,9 +2244,11 @@ async function enter() {
   clearInterval(webHeartbeat.t); webHeartbeat.t = setInterval(() => webHeartbeat(null, true), 5 * 60e3);
   $("login").style.display = "none";
   if (!map) initMap();
+  if (isPhone() && /^(|tab-track)$/.test(document.body.className)) showTab("home");
   await load();
   clearInterval(timer);
-  timer = setInterval(load, REFRESH_MS);
+  // Segarkan otomatis hanya bila Pelacakan/Armada sedang dilihat dan jendela tidak disembunyikan (hemat kuota & lebih ringan).
+  timer = setInterval(() => { if (!document.hidden && /^(|tab-track|tab-fleet)$/.test(document.body.className)) load(); }, REFRESH_MS);
 }
 
 function showLogin(msg) {
@@ -2033,7 +2268,7 @@ $("loginForm").onsubmit = async e => {
   enter();
 };
 $("logoutBtn").onclick = async () => { await sb.auth.signOut(); showLogin(); };
-$("refreshBtn").onclick = load;
+$("refreshBtn").onclick = () => { ptCache.fullAt = 0; load(); };
 $("range").onchange = () => { renderMap.fitted = false; load(); };
 $("allBtn").onclick = () => { selected = null; renderList(); renderMap(true); };
 

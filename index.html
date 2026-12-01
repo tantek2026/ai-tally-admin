@@ -1,0 +1,2048 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#087067">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Tally Transport — Admin Pelacakan</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --ink:#192c39; --teal:#087067; --teal-soft:#e2f1ee; --bg:#f3f6f8; --line:#d9e1e6; --warn:#a15c00; --warn-soft:#fff1d6; --bad:#b42318; --bad-soft:#fde8e6; --muted:#5b6b76; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:12px; padding:10px 16px; background:#fff; border-bottom:1px solid var(--line); }
+  header h1 { font-size:17px; margin:0; }
+  header .sub { color:var(--muted); font-size:12px; }
+  header .spacer { flex:1; }
+  button { font:inherit; border:0; border-radius:8px; padding:8px 12px; cursor:pointer; background:var(--teal-soft); color:var(--teal); font-weight:600; }
+  button.primary { background:var(--teal); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  main { flex:1; display:flex; min-height:0; }
+  aside { width:380px; max-width:45vw; background:#fff; border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
+  .controls { padding:10px 12px; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  select { font:inherit; padding:6px 8px; border-radius:8px; border:1px solid var(--line); }
+  #list { overflow:auto; flex:1; }
+  .trip { padding:10px 12px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .trip:hover { background:#f8fbfa; }
+  .trip.sel { background:var(--teal-soft); }
+  .trip .row { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .trip b { font-size:15px; }
+  .pill { font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; white-space:nowrap; }
+  .pill.on { background:var(--teal); color:#fff; }
+  .pill.late { background:var(--warn-soft); color:var(--warn); }
+  .pill.off { background:#e9eef1; color:var(--muted); }
+  .meta { color:var(--muted); font-size:12px; }
+  /* Peta hanya tampil di tab Pelacakan, Kendaraan, dan Armada; tab lain memakai seluruh lebar. */
+  #map { flex:1; display:none; }
+  body.tab-track #map, body.tab-vh #map, body.tab-fleet #map { display:block; }
+  body:not(.tab-track):not(.tab-vh):not(.tab-fleet) aside { width:auto; max-width:none; flex:1; border-right:0; }
+  .tabs { display:flex; border-bottom:1px solid var(--line); }
+  .tabs button { flex:1; border-radius:0; background:#fff; color:var(--muted); border-bottom:3px solid transparent; }
+  .tabs button.on { color:var(--teal); border-bottom-color:var(--teal); }
+  .acct { padding:10px 12px; border-bottom:1px solid var(--line); }
+  .acct label { margin-right:12px; font-size:13px; }
+  .acct .btns { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .acct .btns button { padding:6px 10px; font-size:13px; }
+  .pill.wait { background:var(--warn-soft); color:var(--warn); }
+  .pill.bad { background:var(--bad-soft); color:var(--bad); }
+  #acctView, .panel { display:none; overflow:auto; flex:1; }
+  .acct input[type=text], .acct select { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:8px; }
+  .acct .grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px; }
+  .acct .grid .wide { grid-column:1 / -1; }
+  .acct.new { background:#f8fbfa; }
+  .tabs button { padding:8px 4px; font-size:13px; }
+  .photos { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .photos figure { margin:0; width:160px; }
+  .photos img { width:160px; height:120px; object-fit:cover; border-radius:6px; border:1px solid var(--line); cursor:zoom-in; }
+  .photos figcaption { font-size:11px; color:var(--muted); }
+  .face img { width:150px; height:190px; object-fit:cover; }
+  .face figure { width:150px; }
+  .face textarea { font:inherit; width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:8px; margin-top:6px; }
+  .face h3 { font-size:14px; margin:12px 10px 4px; }
+  table.ev { width:100%; border-collapse:collapse; font-size:12px; margin-top:6px; }
+  table.ev td, table.ev th { border-bottom:1px solid var(--line); padding:3px 4px; text-align:left; }
+  #status { font-size:12px; color:var(--muted); }
+  .note { padding:10px 12px; font-size:12px; color:var(--muted); border-top:1px solid var(--line); }
+  #login { position:fixed; inset:0; background:var(--bg); display:flex; align-items:center; justify-content:center; z-index:2000; }
+  #login form { background:#fff; padding:24px; border-radius:14px; width:min(360px,92vw); box-shadow:0 6px 30px rgba(0,0,0,.08); display:flex; flex-direction:column; gap:10px; }
+  #login h2 { margin:0 0 4px; font-size:19px; }
+  #login input { font:inherit; padding:10px; border:1px solid var(--line); border-radius:8px; }
+  .err { color:var(--bad); background:var(--bad-soft); padding:8px 10px; border-radius:8px; font-size:13px; display:none; }
+  .legend { background:#fff; padding:8px 10px; border-radius:8px; font-size:12px; line-height:1.6; box-shadow:0 1px 6px rgba(0,0,0,.15); }
+  aside.wide { width:min(920px, 72vw); max-width:none; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:8px; padding:10px 12px; }
+  .kpi { background:#f8fbfa; border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .kpi .v { font-size:22px; font-weight:700; }
+  .kpi .l { font-size:12px; color:var(--muted); }
+  .kpi.warn { background:var(--warn-soft); border-color:#f3d9a8; }
+  table.sum { width:100%; border-collapse:collapse; font-size:13px; }
+  table.sum th, table.sum td { border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; }
+  table.sum td.n, table.sum th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .filters { display:flex; gap:6px; flex-wrap:wrap; padding:8px 12px; border-bottom:1px solid var(--line); background:#fff; position:sticky; top:0; z-index:5; }
+  .filters input { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:8px; min-width:160px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
+  /* Layar PC: tab tersusun beberapa baris (tidak terpotong). Di HP aturan di bawah mengganti menjadi satu baris yang bisa digeser. */
+  .tabs { flex-wrap:wrap; }
+  .tabs button { flex:1 1 auto; padding:8px 10px; white-space:nowrap; }
+  /* Tab dikelompokkan (Operasional, Lapangan, Data master, Pengguna, Sistem); isi & fungsi tab tidak berubah. */
+  .tgrp { display:flex; flex-wrap:wrap; flex:1 1 auto; border-left:1px solid var(--line); }
+  .tgrp:first-child { border-left:0; }
+  .tlbl { flex:0 0 100%; padding:5px 10px 0; font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); background:#fff; }
+  /* Layar HP (aplikasi Android menu admin, atau Chrome di HP): satu kolom, tab bisa digeser, peta di bawah hanya untuk Pelacakan, Kendaraan & Armada. */
+  @media (max-width: 760px) {
+    header { flex-wrap:wrap; gap:6px; padding:8px 10px; }
+    header h1 { font-size:15px; }
+    header .sub { display:none; }
+    main { flex-direction:column; }
+    aside, aside.wide { width:100%; max-width:none; border-right:0; flex:1 1 auto; min-height:0; }
+    #map { display:none; }
+    body.tab-track #map, body.tab-vh #map, body.tab-fleet #map { display:block; flex:0 0 38vh; border-top:1px solid var(--line); }
+    .tabs { overflow-x:auto; flex-wrap:nowrap; -webkit-overflow-scrolling:touch; }
+    .tabs button { flex:0 0 auto; padding:10px 12px; }
+    .tgrp { flex:0 0 auto; flex-wrap:nowrap; }
+    .tlbl { display:none; }
+    .acct .grid { grid-template-columns:1fr; }
+    .photos figure, .photos img { width:44vw; }
+    .filters input { min-width:0; flex:1 1 140px; }
+    table.ev, table.sum { font-size:12px; }
+  }
+</style>
+</head>
+<body class="tab-track">
+<div id="login">
+  <form id="loginForm" autocomplete="on">
+    <h2>Admin AI Tally Transport</h2>
+    <div class="meta">Masuk dengan akun admin Supabase proyek <b>ai-tally-mobile</b>.</div>
+    <input id="email" type="email" placeholder="Email admin" autocomplete="username" required>
+    <input id="password" type="password" placeholder="Kata sandi" autocomplete="current-password" required>
+    <div class="err" id="loginErr"></div>
+    <button class="primary" type="submit" id="loginBtn">Masuk</button>
+  </form>
+</div>
+
+<header>
+  <div>
+    <h1>Pelacakan HP Sopir</h1>
+    <div class="sub">Posisi berasal dari HP yang menjalankan pelacakan, bukan GPS kendaraan • waktu WIT</div>
+  </div>
+  <div class="spacer"></div>
+  <span id="status">—</span>
+  <button id="refreshBtn">Muat ulang</button>
+  <button id="logoutBtn">Keluar</button>
+</header>
+<main>
+  <aside>
+    <div class="tabs">
+      <div class="tgrp"><span class="tlbl">Operasional</span><button id="tabSum">Ringkasan</button><button id="tabSs">Sesi</button><button id="tabPh">Foto</button><button id="tabKt">Kontainer</button></div>
+      <div class="tgrp"><span class="tlbl">Lapangan</span><button id="tabFleet">Armada <span id="fleetCount"></span></button><button id="tabTrack" class="on">Pelacakan</button><button id="tabVh">Kendaraan</button></div>
+      <div class="tgrp"><span class="tlbl">Data master</span><button id="tabWh">Gudang</button><button id="tabIt">Barang</button></div>
+      <div class="tgrp"><span class="tlbl">Pengguna</span><button id="tabAcct">Akun <span id="pendingCount"></span></button><button id="tabFace">Wajah <span id="faceCount"></span></button><button id="tabAdm">Admin</button><button id="tabAkt">Aktivitas</button></div>
+      <div class="tgrp"><span class="tlbl">Sistem</span><button id="tabRel">Rilis APK &amp; reset</button><button id="tabGuide">Panduan</button></div>
+    </div>
+    <div id="acctView"></div>
+    <div id="sumView" class="panel"></div>
+    <div id="ssView" class="panel"></div>
+    <div id="whView" class="panel"></div>
+    <div id="vhView" class="panel"></div>
+    <div id="itView" class="panel"></div>
+    <div id="faceView" class="panel face"></div>
+    <div id="fleetView" class="panel"></div>
+    <div id="phView" class="panel"></div>
+    <div id="admView" class="panel"></div>
+    <div id="aktView" class="panel"></div>
+    <div id="guideView" class="panel"></div>
+    <div id="relView" class="panel"></div>
+    <div id="ktView" class="panel"></div>
+    <div id="trackView" style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <div class="controls">
+      <label>Rentang <select id="range">
+        <option value="1">24 jam</option>
+        <option value="3">3 hari</option>
+        <option value="7" selected>7 hari</option>
+        <option value="30">30 hari</option>
+      </select></label>
+      <button id="allBtn">Tampilkan semua</button>
+    </div>
+    <div id="list"></div>
+    <div class="note">
+      Data <b>TERLAMBAT</b> bila titik terakhir lebih dari 5 menit pada pelacakan aktif — artinya belum ada data baru (sinyal, baterai, atau HP mati), bukan pasti kendaraan berhenti.
+      Garis rute diputus bila jeda antar titik &gt; 5 menit; lintasan yang tidak terekam tidak digambar.
+    </div>
+    </div>
+  </aside>
+  <div id="map"></div>
+</main>
+
+<script>
+const SUPABASE_URL = "https://zxsalwppbqibzelytbva.supabase.co";
+const SUPABASE_KEY = "sb_publishable_IVy2Wn8w6KjtnsbCcbhmcA_4eZdnNwr";
+const STALE_MS = 5 * 60 * 1000, GAP_MS = 5 * 60 * 1000, REFRESH_MS = 30 * 1000;
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const fmt = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jayapura", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+const wit = t => fmt.format(new Date(t)) + " WIT";
+const ago = ms => ms < 60e3 ? Math.round(ms / 1e3) + " detik" : ms < 3600e3 ? Math.round(ms / 60e3) + " menit" : ms < 86400e3 ? (ms / 3600e3).toFixed(1) + " jam" : (ms / 86400e3).toFixed(1) + " hari";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = id => document.getElementById(id);
+
+let map, layers, trips = [], selected = null, timer = null, profiles = new Map();
+const who = id => profiles.get(id)?.full_name || "HP anonim (uji) " + id.slice(0, 8);
+
+function initMap() {
+  map = L.map("map").setView([0.79, 127.38], 12);
+  // OSM memblokir permintaan tanpa Referer (file lokal), jadi memakai layanan peta Esri.
+  const esri = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+  const street = L.tileLayer(esri + "World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Tiles &copy; Esri" });
+  const satellite = L.tileLayer(esri + "World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics" });
+  street.addTo(map);
+  L.control.layers({ "Peta jalan": street, "Satelit": satellite }, null, { position: "topright" }).addTo(map);
+  layers = L.layerGroup().addTo(map);
+  const legend = L.control({ position: "bottomright" });
+  legend.onAdd = () => {
+    const d = L.DomUtil.create("div", "legend");
+    d.innerHTML = '<span class="dot" style="background:#087067"></span>gps ≤ 30 m<br><span class="dot" style="background:#d08700"></span>akurasi 30–100 m<br><span class="dot" style="background:#b42318"></span>akurasi &gt; 100 m / tidak diketahui';
+    return d;
+  };
+  legend.addTo(map);
+}
+
+const accColor = a => a == null ? "#b42318" : a <= 30 ? "#087067" : a <= 100 ? "#d08700" : "#b42318";
+
+async function fetchAll(table, select, build) {
+  const page = 1000, rows = [];
+  for (let from = 0; ; from += page) {
+    const { data, error } = await build(sb.from(table).select(select)).range(from, from + page - 1);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < page) return rows;
+  }
+}
+
+// Sesi admin habis (komputer tidur / halaman terbuka lama) → permintaan berjalan sebagai tamu dan ditolak. Minta masuk lagi.
+async function sessionLost(e) {
+  const msg = String(e?.message || e);
+  if (!/permission denied|jwt|token|401|403/i.test(msg)) return false;
+  const { data } = await sb.auth.getSession();
+  if (data.session) {
+    const { data: ok, error } = await sb.rpc("is_admin");
+    if (!error && ok === true) return false;
+  }
+  await sb.auth.signOut().catch(() => {});
+  showLogin("Sesi admin sudah berakhir (komputer tidur atau halaman terbuka lama). Silakan masuk lagi.");
+  return true;
+}
+
+async function load() {
+  $("refreshBtn").disabled = true;
+  $("status").textContent = "memuat…";
+  try {
+    const since = new Date(Date.now() - Number($("range").value) * 86400e3).toISOString();
+    await loadProfiles();
+    const sessions = await fetchAll("track_sessions", "id,owner_id,tally_session_id,trip_id,started_at,stopped_at,stop_reason,received_at",
+      q => q.or(`started_at.gte.${since},stopped_at.is.null,stopped_at.gte.${since}`).order("started_at", { ascending: false }));
+    const ids = sessions.map(s => s.id);
+    let points = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      const chunk = ids.slice(i, i + 100);
+      points.push(...await fetchAll("track_points", "track_id,latitude,longitude,accuracy_m,provider,captured_at,received_at",
+        q => q.in("track_id", chunk).gte("captured_at", since).order("captured_at", { ascending: true })));
+    }
+    const byTrack = new Map(ids.map(id => [id, []]));
+    points.forEach(p => byTrack.get(p.track_id)?.push(p));
+    const now = Date.now();
+    const tripIds = [...new Set(sessions.map(s => s.trip_id).filter(Boolean))];
+    const tripInfo = new Map();
+    for (let i = 0; i < tripIds.length; i += 100) {
+      (await fetchAll("trips", "id,vehicle,origin,destination,trip_kind,empty_segment,status", q => q.in("id", tripIds.slice(i, i + 100)))).forEach(t => tripInfo.set(t.id, t));
+    }
+    trips = sessions.map(s => {
+      const pts = byTrack.get(s.id) || [];
+      const last = pts[pts.length - 1] || null;
+      const active = !s.stopped_at;
+      const age = last ? now - Date.parse(last.captured_at) : null;
+      // Jeda nyata antar titik (>5 menit) ditampilkan, tidak disembunyikan / tidak diisi lintasan perkiraan.
+      let gaps = 0, longest = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const d = Date.parse(pts[i].captured_at) - Date.parse(pts[i - 1].captured_at);
+        if (d > 5 * 60e3) { gaps++; longest = Math.max(longest, d); }
+      }
+      const delay = last ? Date.parse(last.received_at) - Date.parse(last.captured_at) : null;
+      return { ...s, trip: tripInfo.get(s.trip_id), pts, last, active, age, gaps, longest, delay, stale: active && (age == null || age > STALE_MS) };
+    });
+    renderList();
+    renderMap();
+    $("status").textContent = `${trips.length} pelacakan • ${points.length} titik • diperbarui ${wit(now)}`;
+  } catch (e) {
+    if (await sessionLost(e)) { $("status").textContent = "perlu masuk lagi"; return; }
+    $("status").textContent = "Gagal memuat: " + (e.message || e);
+  } finally {
+    $("refreshBtn").disabled = false;
+  }
+}
+
+function renderList() {
+  const list = $("list");
+  if (!trips.length) { list.innerHTML = '<div class="trip meta">Belum ada pelacakan pada rentang ini.</div>'; return; }
+  list.innerHTML = trips.map(t => {
+    const pill = t.active ? (t.stale ? '<span class="pill late">AKTIF • TERLAMBAT</span>' : '<span class="pill on">AKTIF</span>') : '<span class="pill off">BERHENTI</span>';
+    const last = t.last ? `Titik terakhir direkam ${wit(t.last.captured_at)} (${ago(t.age)} lalu), diterima server ${wit(t.last.received_at)}${t.delay > 120e3 ? " (tertunda " + ago(t.delay) + ")" : ""} • ${t.last.accuracy_m != null ? "±" + Math.round(t.last.accuracy_m) + " m" : "akurasi ?"} • ${esc(t.last.provider)}` : "Belum ada titik diterima server";
+    const gapLine = t.gaps ? `<div class="meta" style="color:var(--warn)">Jeda rekaman >5 menit: ${t.gaps}× (terlama ${ago(t.longest)}) — bukan lintasan, posisi tidak diketahui selama jeda</div>` : "";
+    const title = t.trip ? `${esc(t.trip.vehicle)} • ${t.trip.trip_kind === "KOSONG" ? (t.trip.empty_segment === "KEMBALI_KOSONG" ? "kembali kosong" : "perpindahan kosong") : "bermuatan"} • ${esc(t.trip.origin)} → ${esc(t.trip.destination)}` : t.tally_session_id ? `Sesi tally #${esc(t.tally_session_id)}` : "Pelacakan";
+    const end = t.stopped_at ? `Berhenti ${wit(t.stopped_at)} • ${esc(t.stop_reason)}` : "Belum berhenti";
+    return `<div class="trip ${selected === t.id ? "sel" : ""}" data-id="${t.id}">
+      <div class="row"><b>${title}</b>${pill}</div>
+      <div class="meta">Sopir: <b>${esc(who(t.owner_id))}</b> • mulai ${wit(t.started_at)}</div>
+      <div class="meta">${end}</div>
+      <div class="meta">${last} • ${t.pts.length} titik</div>${gapLine}
+    </div>`;
+  }).join("");
+  list.querySelectorAll(".trip[data-id]").forEach(el => el.onclick = () => { selected = selected === el.dataset.id ? null : el.dataset.id; renderList(); renderMap(true); });
+}
+
+function renderMap(fit) {
+  layers.clearLayers();
+  const shown = selected ? trips.filter(t => t.id === selected) : trips;
+  const bounds = [];
+  shown.forEach(t => {
+    if (!t.pts.length) return;
+    if (selected) {
+      let seg = [];
+      const flush = () => { if (seg.length > 1) L.polyline(seg, { color: "#087067", weight: 3, opacity: .75 }).addTo(layers); seg = []; };
+      t.pts.forEach((p, i) => {
+        if (i && Date.parse(p.captured_at) - Date.parse(t.pts[i - 1].captured_at) > GAP_MS) flush();
+        seg.push([p.latitude, p.longitude]);
+        L.circleMarker([p.latitude, p.longitude], { radius: 3, color: accColor(p.accuracy_m), weight: 1, fillOpacity: .8 })
+          .bindTooltip(`${wit(p.captured_at)} • ${p.accuracy_m != null ? "±" + Math.round(p.accuracy_m) + " m" : "?"} • ${esc(p.provider)}`).addTo(layers);
+        bounds.push([p.latitude, p.longitude]);
+      });
+      flush();
+    }
+    const l = t.last;
+    if (l.accuracy_m != null) L.circle([l.latitude, l.longitude], { radius: l.accuracy_m, color: accColor(l.accuracy_m), weight: 1, fillOpacity: .08 }).addTo(layers);
+    L.marker([l.latitude, l.longitude]).bindPopup(
+      `<b>${t.trip ? esc(t.trip.vehicle) + " • " + esc(t.trip.origin) + " → " + esc(t.trip.destination) : "Sesi tally #" + esc(t.tally_session_id)}</b><br>Sopir: ${esc(who(t.owner_id))}<br>${t.active ? (t.stale ? "AKTIF • TERLAMBAT" : "AKTIF") : "BERHENTI"}<br>` +
+      `Titik terakhir: ${wit(l.captured_at)}<br>Umur data: ${ago(t.age)}<br>Diterima server: ${wit(l.received_at)}<br>` +
+      `Akurasi: ${l.accuracy_m != null ? "±" + Math.round(l.accuracy_m) + " m" : "tidak diketahui"} (${esc(l.provider)})<br>` +
+      `${l.latitude.toFixed(6)}, ${l.longitude.toFixed(6)}`).addTo(layers);
+    bounds.push([l.latitude, l.longitude]);
+  });
+  if (bounds.length && (fit || !renderMap.fitted)) { map.fitBounds(bounds, { padding: [40, 40], maxZoom: 17 }); renderMap.fitted = true; }
+}
+
+async function loadProfiles() {
+  const rows = await fetchAll("profiles", "user_id,full_name,email,status,can_tally,can_drive,created_at,approved_at",
+    q => q.order("created_at", { ascending: false }));
+  profiles = new Map(rows.map(r => [r.user_id, r]));
+  const waiting = rows.filter(r => r.status === "MENUNGGU").length;
+  $("pendingCount").textContent = waiting ? `(${waiting} menunggu)` : "";
+  // Tidak menggambar ulang daftar akun saat muat otomatis agar centang yang belum disimpan tidak hilang.
+}
+
+function renderAccounts() {
+  const rows = [...profiles.values()];
+  const pill = s => s === "AKTIF" ? '<span class="pill on">AKTIF</span>' : s === "NONAKTIF" ? '<span class="pill bad">NONAKTIF</span>' : '<span class="pill wait">MENUNGGU</span>';
+  const inputStyle = 'style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;width:100%;margin-top:4px"';
+  const createCard = `<div class="acct new" id="acctCreate"><b>+ Buat akun baru (masuk dengan email)</b>
+      <input type="email" data-c="email" placeholder="Email (dipakai untuk masuk)" maxlength="120" autocomplete="off" ${inputStyle}>
+      <input type="text" data-c="name" placeholder="Nama lengkap" maxlength="80" autocomplete="off" ${inputStyle}>
+      <div style="margin-top:6px">Peran (pilih satu):
+        <label><input type="radio" name="role-new" value="tally"> Petugas tally gudang</label>
+        <label><input type="radio" name="role-new" value="drive"> Sopir</label></div>
+      <input type="password" data-c="pw1" placeholder="Password sementara (min. 8 karakter)" autocomplete="new-password" ${inputStyle}>
+      <input type="password" data-c="pw2" placeholder="Ulangi password sementara" autocomplete="new-password" ${inputStyle}>
+      <div class="btns"><button class="primary" data-pw="CREATE">Buat akun (langsung AKTIF)</button></div>
+      <div class="meta msg">Berikan password sementara langsung ke orangnya (bukan lewat grup). Ia bisa menggantinya di aplikasi: Akun → Ganti password.</div></div>`;
+  $("acctView").innerHTML = createCard + (rows.length ? "" : '<div class="acct meta">Belum ada akun terdaftar.</div>') + rows.map(r => `
+    <div class="acct" data-id="${r.user_id}">
+      <div class="row" style="display:flex;justify-content:space-between;gap:8px"><b>${esc(r.full_name)}</b>${pill(r.status)}</div>
+      <div class="meta">${esc(r.email)} • daftar ${wit(r.created_at)}${r.approved_at ? " • disetujui " + wit(r.approved_at) : ""}</div>
+      <div style="margin-top:6px"><input data-name value="${esc(r.full_name)}" maxlength="80" style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;width:100%" title="Nama lengkap yang tampil sebagai petugas/sopir"></div>
+      <div style="margin-top:6px">Peran (pilih satu):
+      <label><input type="radio" name="role-${r.user_id}" value="tally" ${r.can_tally && !r.can_drive ? "checked" : ""}> Petugas tally gudang</label>
+      <label><input type="radio" name="role-${r.user_id}" value="drive" ${r.can_drive && !r.can_tally ? "checked" : ""}> Sopir</label></div>
+      ${r.can_tally && r.can_drive ? '<div class="meta" style="color:var(--warn)">Akun ini masih memegang DUA peran. Sopir dan petugas tally kini harus akun terpisah — pilih satu peran lalu Simpan.</div>' : ""}
+      <div class="btns">
+        ${r.status !== "AKTIF" ? '<button class="primary" data-act="AKTIF">Setujui / aktifkan</button>' : '<button data-act="SAVE">Simpan nama & peran</button>'}
+        ${r.status !== "NONAKTIF" ? '<button data-act="NONAKTIF">Nonaktifkan</button>' : ""}
+        <button data-pw="OPEN">Setel password sementara…</button>
+      </div>
+      <div class="pwbox" style="display:none;margin-top:6px">
+        <div class="meta">Untuk akun yang lupa password. Pastikan yang meminta benar orangnya — bandingkan dengan foto wajah terdaftar (mis. lewat panggilan video) sebelum menyetel.</div>
+        <div class="btns"><button data-pw="FACE">Lihat foto wajah terdaftar</button></div><div class="facebox"></div>
+        <input type="password" data-c="pw1" placeholder="Password sementara baru (min. 8 karakter)" autocomplete="new-password" ${inputStyle}>
+        <input type="password" data-c="pw2" placeholder="Ulangi password" autocomplete="new-password" ${inputStyle}>
+        <div class="btns"><button class="primary" data-pw="SET">Setel password</button></div>
+      </div>
+      <div class="meta msg"></div>
+    </div>`).join("") +
+    '<div class="note">Akun bisa dibuat di sini (email + nama + satu peran + password sementara) atau didaftarkan sendiri dari aplikasi lalu disetujui di sini. Login selalu memakai email, tanpa nama pengguna. Pilih SATU peran: sopir dan petugas tally gudang memakai akun terpisah. Nonaktifkan bila petugas/sopir berhenti — data lama tetap tersimpan. Password tidak pernah disimpan atau ditampilkan di halaman ini.</div>';
+  $("acctView").querySelectorAll("button[data-pw]").forEach(btn => btn.onclick = () => accountPassword(btn));
+  $("acctView").querySelectorAll(".acct[data-id] button[data-act]").forEach(btn => btn.onclick = async () => {
+    const box = btn.closest(".acct"), id = box.dataset.id, act = btn.dataset.act;
+    const patch = {};
+    const role = box.querySelector('input[type="radio"]:checked')?.value;
+    if (!role) { box.querySelector(".msg").textContent = "Pilih satu peran: petugas tally gudang ATAU sopir."; return; }
+    patch.can_tally = role === "tally";
+    patch.can_drive = role === "drive";
+    const name = box.querySelector("input[data-name]").value.trim();
+    if (name.length < 2 || name.length > 80) { box.querySelector(".msg").textContent = "Nama harus 2–80 huruf."; return; }
+    patch.full_name = name;
+    if (act !== "SAVE") patch.status = act;
+    btn.disabled = true;
+    const { error } = await sb.from("profiles").update(patch).eq("user_id", id);
+    btn.disabled = false;
+    if (error) { if (await sessionLost(error)) return; box.querySelector(".msg").textContent = "Gagal: " + error.message; return; }
+    await loadProfiles();
+    renderAccounts();
+  });
+}
+
+// Buat akun & setel password sementara lewat Edge Function `admin-accounts` (service role hanya di server Supabase).
+async function accountPassword(btn) {
+  const box = btn.closest(".acct"), msg = box.querySelector(".msg"), act = btn.dataset.pw;
+  const val = c => box.querySelector(`[data-c=${c}]`)?.value ?? "";
+  const clearPw = () => box.querySelectorAll('input[type="password"]').forEach(i => { i.value = ""; });
+  if (act === "OPEN") { const p = box.querySelector(".pwbox"); p.style.display = p.style.display === "none" ? "block" : "none"; return; }
+  if (act === "FACE") {
+    const holder = box.querySelector(".facebox");
+    holder.innerHTML = '<div class="meta">memuat…</div>';
+    const { data, error } = await sb.from("face_enrollments").select("photo_path,version,status").eq("user_id", box.dataset.id).eq("status", "AKTIF").order("version", { ascending: false }).limit(1);
+    if (error) { if (await sessionLost(error)) return; holder.innerHTML = '<div class="meta">Gagal: ' + esc(error.message) + "</div>"; return; }
+    if (!data.length) { holder.innerHTML = '<div class="meta">Belum ada wajah terdaftar yang disetujui untuk akun ini — verifikasi identitas dengan cara lain.</div>'; return; }
+    const { data: signed } = await sb.storage.from("evidence").createSignedUrl(data[0].photo_path, 300);
+    holder.innerHTML = signed?.signedUrl ? `<img src="${signed.signedUrl}" alt="Wajah terdaftar" style="max-width:160px;border-radius:8px;margin-top:6px"><div class="meta">Wajah terdaftar v${data[0].version} (tautan berlaku 5 menit)</div>` : '<div class="meta">Foto tidak dapat dibuka.</div>';
+    return;
+  }
+  if (val("pw1").length < 8) { msg.textContent = "Password sementara minimal 8 karakter."; return; }
+  if (val("pw1") !== val("pw2")) { msg.textContent = "Kedua password tidak sama."; return; }
+  let body;
+  if (act === "CREATE") {
+    const email = val("email").trim().toLowerCase(), name = val("name").trim();
+    const role = box.querySelector('input[name="role-new"]:checked')?.value;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = "Email tidak valid."; return; }
+    if (name.length < 2) { msg.textContent = "Nama minimal 2 huruf."; return; }
+    if (!role) { msg.textContent = "Pilih satu peran."; return; }
+    if ([...profiles.values()].some(p => (p.email || "").toLowerCase() === email)) { msg.textContent = "Email ini sudah punya akun — gunakan Setel password sementara pada akun tersebut."; return; }
+    body = { action: "create", email, full_name: name, role, password: val("pw1") };
+  } else {
+    if (!confirm("Setel password sementara untuk " + (profiles.get(box.dataset.id)?.full_name || "akun ini") + "? Password lama tidak berlaku lagi.")) return;
+    body = { action: "set_password", user_id: box.dataset.id, password: val("pw1") };
+  }
+  btn.disabled = true; msg.textContent = "mengirim…";
+  const { data, error } = await sb.functions.invoke("admin-accounts", { body });
+  btn.disabled = false; clearPw();
+  if (error) {
+    let detail = error.message;
+    try { detail = (await error.context.json()).error || detail; } catch (_) {}
+    if (await sessionLost(error)) return;
+    msg.textContent = "Gagal: " + detail; return;
+  }
+  if (data?.error) { msg.textContent = "Gagal: " + data.error; return; }
+  if (act === "CREATE") { await loadProfiles(); renderAccounts(); $("acctCreate").querySelector(".msg").textContent = "Akun dibuat & AKTIF" + (data.warning ? " — " + data.warning : "") + ". Berikan email & password sementara kepada orangnya."; }
+  else msg.textContent = "Password sementara disetel. Minta pemilik akun masuk lalu menggantinya (Akun → Ganti password).";
+}
+
+// ---------- Gudang & kendaraan ----------
+let warehouses = [], vehicles = [], items = [];
+const kindLabel = k => k === "PEMBELI" ? "Pembeli" : k === "POOL" ? "Pool kendaraan" : "Gudang sendiri";
+const activePill = a => a ? '<span class="pill on">AKTIF</span>' : '<span class="pill off">NONAKTIF</span>';
+
+let policies = [];
+async function loadCatalog() {
+  policies = await fetchAll("attendance_policies", "id,destination_id,origin_id,version,est_minutes,distance_km,terrain_note,pattern,interval_minutes,schedule_minutes,tolerance_minutes,created_at",
+    q => q.eq("active", true).order("created_at", { ascending: false })).catch(() => []);
+  warehouses = await fetchAll("warehouses", "id,code,name,kind,active,updated_at", q => q.order("active", { ascending: false }).order("name"));
+  vehicles = await fetchAll("vehicles", "id,plate_display,plate_key,default_driver_id,active,updated_at", q => q.order("active", { ascending: false }).order("plate_display"));
+  items = await fetchAll("items", "id,code,name,packaging,active,updated_at", q => q.order("active", { ascending: false }).order("name")).catch(() => []);
+}
+
+// ---------- Barang (R06.1 02b) ----------
+// Kemasan (karung/kardus) adalah sifat barang (keputusan D1). Tidak ada hapus: nonaktifkan agar riwayat tetap merujuk ID yang sama.
+function itForm(x) {
+  const isNew = !x; x = x || { code: "", name: "", packaging: "KARUNG", active: true };
+  return `<div class="acct ${isNew ? "new" : ""}" data-id="${isNew ? "" : x.id}">
+    <div style="display:flex;justify-content:space-between;gap:8px"><b>${isNew ? "+ Tambah barang" : esc(x.name)}</b>${isNew ? "" : activePill(x.active)}</div>
+    <div class="grid">
+      <input type="text" data-f="code" placeholder="Kode (mis. BRS-PRM)" maxlength="20" value="${esc(x.code)}">
+      <select data-f="packaging"><option value="KARUNG" ${x.packaging === "KARUNG" ? "selected" : ""}>Karung</option><option value="KARDUS" ${x.packaging === "KARDUS" ? "selected" : ""}>Kardus</option></select>
+      <input type="text" class="wide" data-f="name" placeholder="Nama barang (mis. Beras premium)" maxlength="80" value="${esc(x.name)}">
+    </div>
+    <div class="btns"><button class="primary" data-act="save">${isNew ? "Tambah" : "Simpan"}</button>${isNew ? "" : `<button data-act="toggle">${x.active ? "Nonaktifkan" : "Aktifkan lagi"}</button>`}</div>
+    <div class="meta msg"></div></div>`;
+}
+
+function renderItems() {
+  $("itView").innerHTML = itForm(null) + items.map(itForm).join("") +
+    '<div class="note">Petugas memilih barang aktif di papan angka HP; kemasan mengikuti barang. Sesi BONGKAR dari kiriman MUAT memakai hasil MUAT per barang sebagai acuan dan menampilkan selisih. Barang tidak dihapus — nonaktifkan. Perubahan sampai ke HP saat HP online (buka daftar sesi).</div>';
+  wire("itView", "items", box => {
+    const v = f => box.querySelector(`[data-f=${f}]`).value.trim();
+    const code = v("code").toUpperCase(), name = v("name");
+    if (!/^[A-Z0-9-]{1,20}$/.test(code)) return "Kode 1–20 karakter: huruf, angka, atau tanda minus.";
+    if (name.length < 2) return "Nama minimal 2 huruf.";
+    return { code, name, packaging: v("packaging") };
+  }, items, renderItems);
+}
+
+// Rekap per barang dari event (sama dengan HP): total mobil cocok tidak menyembunyikan selisih per barang.
+function itemRecapHtml(events) {
+  if (!events.some(e => e.item_id || e.weight_kg != null)) return "";
+  const groups = new Map();
+  events.forEach(e => {
+    const key = e.item_id || "tanpa-" + e.kind;
+    const g = groups.get(key) || { name: e.item_id ? (items.find(i => i.id === e.item_id)?.name || "barang " + e.item_id.slice(0, 8)) : "Tanpa barang (" + e.kind.toLowerCase() + ")", koli: 0, kg: 0, weighed: 0 };
+    g.koli += e.delta; if (e.weight_kg != null) { g.kg += Number(e.weight_kg); g.weighed += 1; }
+    groups.set(key, g);
+  });
+  const rows = [...groups.values()];
+  const fmt = n => n.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const line = g => `<tr><td>${esc(g.name)}</td><td>${g.koli}</td><td>${g.weighed ? fmt(g.kg) + " kg (" + g.weighed + " koli)" : "—"}</td></tr>`;
+  const total = rows.reduce((a, g) => ({ name: "TOTAL MOBIL", koli: a.koli + g.koli, kg: a.kg + g.kg, weighed: a.weighed + g.weighed }), { koli: 0, kg: 0, weighed: 0 });
+  return '<table class="ev" style="margin-top:6px"><tr><th>Barang</th><th>Koli</th><th>Berat tertimbang</th></tr>' + rows.map(line).join("") + line(total).replace("<tr>", '<tr style="font-weight:600">') + "</table>";
+}
+
+function whForm(w) {
+  const isNew = !w; w = w || { code: "", name: "", kind: "GUDANG_SENDIRI", active: true };
+  return `<div class="acct ${isNew ? "new" : ""}" data-id="${isNew ? "" : w.id}">
+    <div style="display:flex;justify-content:space-between;gap:8px"><b>${isNew ? "+ Tambah gudang" : esc(w.name)}</b>${isNew ? "" : activePill(w.active)}</div>
+    <div class="grid">
+      <input type="text" data-f="code" placeholder="Kode (mis. TTE-01)" maxlength="20" value="${esc(w.code)}">
+      <select data-f="kind"><option value="GUDANG_SENDIRI" ${w.kind === "GUDANG_SENDIRI" ? "selected" : ""}>Gudang sendiri</option><option value="PEMBELI" ${w.kind === "PEMBELI" ? "selected" : ""}>Pembeli</option><option value="POOL" ${w.kind === "POOL" ? "selected" : ""}>Pool kendaraan (bukan gudang barang)</option></select>
+      <input type="text" class="wide" data-f="name" placeholder="Nama gudang / pembeli" maxlength="80" value="${esc(w.name)}">
+    </div>
+    <div class="btns"><button class="primary" data-act="save">${isNew ? "Tambah" : "Simpan"}</button>${isNew ? "" : `<button data-act="toggle">${w.active ? "Nonaktifkan" : "Aktifkan lagi"}</button>`}</div>
+    <div class="meta msg"></div></div>`;
+}
+
+function renderWarehouses() {
+  $("whView").innerHTML = whForm(null) + warehouses.map(whForm).join("") +
+    '<div class="note">Jenis tujuan menentukan alur: <b>Pembeli</b> selesai di verifikasi buka segel oleh sopir; <b>Gudang sendiri</b> berlanjut ke penerimaan & tally BONGKAR. Gudang tidak dihapus — nonaktifkan agar riwayat tetap utuh. Perubahan sampai ke HP saat HP online.</div>';
+  renderPolicies();
+  wire("whView", "warehouses", box => {
+    const v = f => box.querySelector(`[data-f=${f}]`).value.trim();
+    const code = v("code").toUpperCase(), name = v("name");
+    if (!/^[A-Z0-9-]{1,20}$/.test(code)) return "Kode 1–20 karakter: huruf, angka, atau tanda minus.";
+    if (name.length < 2) return "Nama minimal 2 huruf.";
+    return { code, name, kind: v("kind") };
+  }, warehouses, renderWarehouses);
+}
+
+// ---------- Kebijakan absensi per tujuan ----------
+const patternLabel = { HANYA_TIBA: "Hanya saat tiba", ISTIRAHAT: "Saat istirahat", INTERVAL: "Interval", JADWAL: "Jadwal khusus" };
+const durasi = m => m < 60 ? m + " menit" : m % 60 ? Math.floor(m / 60) + " jam " + (m % 60) + " menit" : m / 60 + " jam";
+function policyText(p) {
+  return `${esc(patternLabel[p.pattern])}${p.pattern === "INTERVAL" ? " tiap " + p.interval_minutes + " menit" : ""}${p.pattern === "JADWAL" ? " pada +" + p.schedule_minutes.join(", +") + " menit" : ""}
+    • estimasi ${durasi(p.est_minutes)}${p.distance_km != null ? " • " + p.distance_km + " km" : ""} • toleransi ${p.tolerance_minutes} menit • versi ${p.version}${p.terrain_note ? "<br>Medan: " + esc(p.terrain_note) : ""}`;
+}
+function renderPolicies() {
+  const whName = id => warehouses.find(w => w.id === id)?.name || "(tidak dikenal)";
+  const opts = (sel, withAll) => (withAll ? '<option value="">Semua asal</option>' : '<option value="">— pilih tujuan —</option>') +
+    warehouses.filter(w => w.active).map(w => `<option value="${w.id}" ${w.id === sel ? "selected" : ""}>${esc(w.name)}</option>`).join("");
+  const box = document.createElement("div");
+  box.innerHTML = `<h3 style="font-size:14px;margin:14px 10px 4px">Kebijakan absensi sopir per tujuan</h3>
+  <div class="acct" id="polForm">
+    <div class="grid">
+      <select data-p="dest">${opts(null, false)}</select>
+      <select data-p="origin">${opts(null, true)}</select>
+      <input type="number" data-p="est" min="1" max="2880" placeholder="Estimasi durasi (menit)">
+      <input type="number" data-p="km" min="0" step="0.1" placeholder="Jarak km (opsional)">
+      <select data-p="pattern"><option value="HANYA_TIBA">Hanya saat tiba (≤ 120 menit)</option><option value="ISTIRAHAT">Saat istirahat</option><option value="INTERVAL">Interval</option><option value="JADWAL">Jadwal khusus</option></select>
+      <input type="number" data-p="interval" min="15" max="600" placeholder="Interval (menit)">
+      <input type="text" data-p="schedule" placeholder="Jadwal: menit setelah berangkat, mis. 60,150,240">
+      <input type="number" data-p="tol" min="0" max="120" value="15" placeholder="Toleransi (menit)">
+      <input type="text" class="wide" data-p="terrain" maxlength="300" placeholder="Catatan medan (opsional)">
+    </div>
+    <div class="btns"><button class="primary" data-pol="save">Simpan kebijakan (versi baru)</button></div>
+    <div class="meta msg"></div>
+  </div>
+  ${policies.length ? policies.map(p => `<div class="acct"><b>${esc(whName(p.destination_id))}</b> <span class="meta">dari ${p.origin_id ? esc(whName(p.origin_id)) : "semua asal"}</span><div class="meta">${policyText(p)}</div></div>`).join("")
+    : '<div class="acct meta">Belum ada kebijakan. Tanpa kebijakan, perjalanan memakai "hanya absen tiba".</div>'}
+  <div class="note">Estimasi ≤ 120 menit memakai <b>hanya saat tiba</b>. Di atas 120 menit pilih pola perjalanan panjang. Jadwal dihitung dari waktu <b>berangkat aktual</b>; kebijakan disalin ke perjalanan saat berangkat, jadi perubahan di sini tidak mengubah perjalanan yang sedang berjalan. Titik yang jatuh tempo setelah tiba dibatalkan.</div>`;
+  $("whView").prepend(box);
+  const f = k => box.querySelector(`[data-p=${k}]`);
+  const sync = () => {
+    const est = Number(f("est").value || 0);
+    if (est && est <= 120) f("pattern").value = "HANYA_TIBA";
+    else if (est > 120 && f("pattern").value === "HANYA_TIBA") f("pattern").value = "ISTIRAHAT";
+    f("interval").style.display = f("pattern").value === "INTERVAL" ? "" : "none";
+    f("schedule").style.display = f("pattern").value === "JADWAL" ? "" : "none";
+  };
+  f("est").oninput = sync; f("pattern").onchange = sync; sync();
+  box.querySelector("[data-pol=save]").onclick = async e => {
+    const msg = box.querySelector("#polForm .msg");
+    const schedule = f("schedule").value.split(/[ ,;]+/).filter(Boolean).map(Number);
+    if (!f("dest").value) { msg.textContent = "Pilih tujuan."; return; }
+    if (schedule.some(n => !Number.isInteger(n))) { msg.textContent = "Jadwal berisi angka menit, dipisah koma."; return; }
+    e.target.disabled = true;
+    const { error } = await sb.rpc("set_attendance_policy", {
+      p_destination: f("dest").value, p_origin: f("origin").value || null, p_est_minutes: Number(f("est").value || 0),
+      p_pattern: f("pattern").value, p_interval: f("interval").value ? Number(f("interval").value) : null,
+      p_schedule: schedule.length ? schedule : null, p_tolerance: Number(f("tol").value || 15),
+      p_distance: f("km").value ? Number(f("km").value) : null, p_terrain: f("terrain").value || null,
+    });
+    e.target.disabled = false;
+    if (error) { if (await sessionLost(error)) return; msg.textContent = "Gagal: " + error.message; return; }
+    await loadCatalog();
+    renderWarehouses();
+  };
+}
+
+function vhForm(x) {
+  const isNew = !x; x = x || { plate_display: "", default_driver_id: null, active: true };
+  const drivers = [...profiles.values()].filter(p => p.status === "AKTIF" && p.can_drive);
+  const opts = '<option value="">(tanpa sopir utama)</option>' + drivers.map(d => `<option value="${d.user_id}" ${d.user_id === x.default_driver_id ? "selected" : ""}>${esc(d.full_name)}</option>`).join("") +
+    (x.default_driver_id && !drivers.some(d => d.user_id === x.default_driver_id) ? `<option value="${x.default_driver_id}" selected>${esc(who(x.default_driver_id))} (tidak aktif)</option>` : "");
+  return `<div class="acct ${isNew ? "new" : ""}" data-id="${isNew ? "" : x.id}">
+    <div style="display:flex;justify-content:space-between;gap:8px"><b>${isNew ? "+ Tambah kendaraan" : esc(x.plate_display)}</b>${isNew ? "" : activePill(x.active)}</div>
+    <div class="grid">
+      <input type="text" data-f="plate_display" placeholder="Nomor plat (mis. DG 1234 AB)" maxlength="20" value="${esc(x.plate_display)}">
+      <select data-f="default_driver_id" title="Sopir utama">${opts}</select>
+    </div>
+    <div class="btns"><button class="primary" data-act="save">${isNew ? "Tambah" : "Simpan"}</button>${isNew ? "" : `<button data-act="toggle">${x.active ? "Nonaktifkan" : "Aktifkan lagi"}</button>`}</div>
+    <div class="meta msg"></div></div>`;
+}
+
+function renderVehicles() {
+  $("vhView").innerHTML = vhForm(null) + vehicles.map(vhForm).join("") +
+    '<div class="note">Sopir utama terisi otomatis di HP setelah nomor plat dikenali; petugas tetap bisa memilih <b>Sopir lain</b> untuk satu perjalanan tanpa mengubah data ini. Plat dicocokkan tepat (spasi/huruf kecil diabaikan, O/0 dan I/1 tidak ditebak). Daftar sopir diambil dari akun AKTIF berperan Sopir.</div>';
+  wire("vhView", "vehicles", box => {
+    const plate = box.querySelector("[data-f=plate_display]").value.trim().toUpperCase().replace(/\s+/g, " ");
+    if (plate.replace(/[^A-Z0-9]/g, "").length < 3) return "Nomor plat tidak valid.";
+    return { plate_display: plate, plate_key: plate.replace(/[^A-Z0-9]/g, ""), default_driver_id: box.querySelector("[data-f=default_driver_id]").value || null };
+  }, vehicles, renderVehicles);
+}
+
+function wire(viewId, table, read, rows, rerender) {
+  $(viewId).querySelectorAll(".acct button[data-act]").forEach(btn => btn.onclick = async () => {
+    const box = btn.closest(".acct"), id = box.dataset.id, msg = box.querySelector(".msg");
+    let patch;
+    if (btn.dataset.act === "toggle") patch = { active: !rows.find(r => r.id === id).active };
+    else { patch = read(box); if (typeof patch === "string") { msg.textContent = patch; return; } }
+    btn.disabled = true;
+    const { error } = id ? await sb.from(table).update(patch).eq("id", id) : await sb.from(table).insert(patch);
+    btn.disabled = false;
+    if (error && await sessionLost(error)) return;
+    if (error) { msg.textContent = "Gagal: " + (error.code === "23505" ? "kode/plat sudah dipakai." : error.message); return; }
+    await loadCatalog();
+    rerender();
+  });
+}
+
+// ---------- Sesi tally + foto bukti ----------
+const photoLabel = { MUATAN: "Muatan", SEGEL: "Segel", SEGEL_TUJUAN: "Segel tujuan", PLAT: "Plat kendaraan" };
+let sessionsCache = [], openSession = null, tripsById = new Map();
+const tripLabel = { MENUNGGU_BERANGKAT: "Menunggu berangkat", DALAM_PERJALANAN: "Dalam perjalanan", TIBA: "Tiba di tujuan",
+  MENUNGGU_PENERIMAAN: "Segel diserahkan • menunggu penerimaan", BUYER_SEAL_VERIFICATION_COMPLETED: "SELESAI • segel dibuka di pembeli",
+  INTERNAL_RECEIPT_COMPLETED: "SELESAI • penerimaan gudang tuntas", SELESAI_KOSONG: "SELESAI • tiba kosong", DITUTUP_ADMIN: "DITUTUP ADMIN" };
+
+async function loadSessions() {
+  const since = new Date(Date.now() - Number($("range").value) * 86400e3).toISOString();
+  sessionsCache = await fetchAll("tally_sessions",
+    "id,created_by,device_local_id,mode,vehicle,driver,origin,destination,officer,destination_kind,driver_source,source_session_id,sacks,cartons,event_count,started_at,closed_at,updated_at,admin_close_reason",
+    q => q.or(`started_at.gte.${since},closed_at.is.null`).order("started_at", { ascending: false }));
+  const trips = await fetchAll("trips", "id,driver_user_id,status,departed_at,arrived_at,seal_verified_at,receipt_session_id,receipt_by,receipt_completed_at,admin_close_reason",
+    q => q.order("created_at", { ascending: false }));
+  tripsById = new Map(trips.map(t => [t.id, t]));
+}
+
+let ssFilter = { status: "", mode: "", q: "" };
+function sessionRows() {
+  const q = ssFilter.q.trim().toLowerCase();
+  return sessionsCache.filter(r => (!ssFilter.status || (ssFilter.status === "AKTIF" ? !r.closed_at : !!r.closed_at))
+    && (!ssFilter.mode || r.mode === ssFilter.mode)
+    && (!q || [r.vehicle, r.driver, r.officer, r.origin, r.destination].some(v => (v || "").toLowerCase().includes(q))));
+}
+function exportSessionsCsv() {
+  const rows = sessionRows();
+  const cell = v => { const t = String(v ?? ""); return /[",\r\n]/.test(t) || /^[=+\-@]/.test(t) ? '"' + (/^[=+\-@]/.test(t) ? "'" : "") + t.replace(/"/g, '""') + '"' : t; };
+  const head = ["mode", "kendaraan", "sopir", "petugas", "asal", "tujuan", "karung", "kardus", "total_koli", "perubahan", "mulai_wit", "selesai_wit", "status"];
+  const lines = [head.join(",")].concat(rows.map(r => [r.mode, r.vehicle, r.driver, r.officer, r.origin, r.destination, r.sacks, r.cartons, r.sacks + r.cartons, r.event_count, wit(r.started_at), r.closed_at ? wit(r.closed_at) : "", r.closed_at ? "SELESAI" : "AKTIF"].map(cell).join(",")));
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  // Di aplikasi Android (menu admin), unduhan blob tidak didukung WebView → simpan lewat jembatan aplikasi.
+  if (window.AITallyApp && AITallyApp.saveCsv) { AITallyApp.saveCsv("ai-tally-sesi.csv", "\uFEFF" + lines.join("\r\n")); return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "ai-tally-sesi.csv"; a.click(); URL.revokeObjectURL(a.href);
+}
+function renderSessions() {
+  const rows = sessionRows();
+  const opt = (v, l, cur) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`;
+  const bar = `<div class="filters"><select id="ssStatus">${opt("", "Semua status", ssFilter.status)}${opt("AKTIF", "Aktif", ssFilter.status)}${opt("SELESAI", "Selesai", ssFilter.status)}</select>
+    <select id="ssMode">${opt("", "MUAT & BONGKAR", ssFilter.mode)}${opt("MUAT", "MUAT", ssFilter.mode)}${opt("BONGKAR", "BONGKAR", ssFilter.mode)}</select>
+    <input id="ssQ" type="text" placeholder="Cari plat / sopir / petugas / gudang" value="${esc(ssFilter.q)}"><button id="ssCsv">Ekspor CSV (${rows.length})</button>
+    <span class="meta" style="align-self:center">${rows.length} dari ${sessionsCache.length} sesi • total ${rows.reduce((a, r) => a + r.sacks + r.cartons, 0)} koli</span></div>`;
+  $("ssView").innerHTML = bar + (rows.length ? "" : '<div class="acct meta">Tidak ada sesi yang cocok (rentang waktu diatur di tab Pelacakan).</div>') + rows.map(r => `
+    <div class="acct trip ${openSession === r.id ? "sel" : ""}" data-id="${r.id}">
+      <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(r.mode)} • ${esc(r.vehicle)}${testSessions.has(r.id) ? ' <span class="pill wait">DATA UJI</span>' : ""}</b>${r.admin_close_reason ? '<span class="pill wait">DITUTUP ADMIN</span>' : r.closed_at ? '<span class="pill off">SELESAI</span>' : '<span class="pill on">AKTIF</span>'}</div>
+      ${r.admin_close_reason ? `<div class="meta"><b>Ditutup admin:</b> ${esc(r.admin_close_reason)}</div>` : ""}
+      <div class="meta">${esc(r.origin)} → ${esc(r.destination)}${r.destination_kind ? " (" + (r.destination_kind === "PEMBELI" ? "Pembeli" : "Gudang sendiri") + ")" : ""}</div>
+      <div class="meta">Sopir: ${esc(r.driver)}${r.driver_source === "MANUAL" ? " (sopir lain)" : r.driver_source === "LUAR" ? " • <b>kendaraan sewaan/lain</b> (tanpa pelacakan)" : r.driver_source === "TANPA_AKUN" ? " • <b>sopir belum berakun</b> (kendaraan terdaftar, tanpa GPS/wajah)" : ""} • Petugas: ${esc(r.officer)}</div>
+      ${r.source_session_id ? (src => `<div class="meta"><b>Penerimaan kiriman</b> dari MUAT ${src ? esc(src.vehicle) + " • muat " + (src.sacks + src.cartons) + " koli (" + src.sacks + " karung, " + src.cartons + " kardus) • diterima " + (r.sacks + r.cartons) + " koli" + (r.closed_at ? " • selisih " + ((r.sacks + r.cartons) - (src.sacks + src.cartons)) : " (belum final)") : "(sesi asal tidak termuat)"}</div>`)(sessionsCache.find(x => x.id === r.source_session_id)) : ""}
+      <div><b>Karung ${r.sacks} • Kardus ${r.cartons} • Total ${r.sacks + r.cartons} koli</b> <span class="meta">• ${r.event_count} perubahan</span></div>
+      <div class="meta">Mulai ${wit(r.started_at)}${r.closed_at ? " • selesai " + wit(r.closed_at) : ""} • data terakhir diterima ${wit(r.updated_at)}</div>
+      ${tripsById.has(r.id) ? (t => `<div style="margin-top:4px"><span class="pill ${t.status.endsWith("COMPLETED") || t.status === "DITUTUP_ADMIN" ? "on" : "wait"}">PERJALANAN: ${esc(tripLabel[t.status] || t.status)}</span>${t.admin_close_reason ? ` <span class="meta">alasan: ${esc(t.admin_close_reason)}</span>` : ""}
+        <div class="meta">Sopir ${esc(who(t.driver_user_id))} • berangkat ${t.departed_at ? wit(t.departed_at) : "-"} • tiba ${t.arrived_at ? wit(t.arrived_at) : "-"} • segel ${t.seal_verified_at ? wit(t.seal_verified_at) : "-"}${t.receipt_by ? " • penerima " + esc(who(t.receipt_by)) : ""}${t.receipt_completed_at ? " (" + wit(t.receipt_completed_at) + ")" : ""}</div></div>`)(tripsById.get(r.id)) : ""}
+      ${r.mode === "BONGKAR" && [...tripsById.values()].some(t => t.receipt_session_id === r.id) ? '<div class="meta"><b>Sesi penerimaan</b> untuk perjalanan gudang sendiri</div>' : ""}
+      ${openSession === r.id && !r.closed_at ? `<div class="adminclose" style="margin-top:8px;padding:8px;border:1px dashed var(--line);border-radius:8px">
+        <b>Tutup sesi (admin)</b><div class="meta">Untuk sesi yang tertinggal terbuka (HP rusak/hilang, petugas lupa menutup). Angka yang dipakai = data terakhir yang sudah diterima server (${r.sacks + r.cartons} koli). Catatan yang belum terkirim dari HP ditolak dan tetap di HP sebagai konflik.</div>
+        <input type="text" data-f="reason" maxlength="300" placeholder="Alasan (wajib, mis. HP petugas rusak)" style="width:100%;margin-top:4px;box-sizing:border-box">
+        ${r.mode === "MUAT" && r.destination_kind && !tripsById.has(r.id) ? '<label style="display:block;margin-top:4px"><input type="checkbox" data-f="trip"> Muatan benar-benar berangkat — buat perjalanan untuk sopir</label>' : ""}
+        <div class="btns"><button class="primary" data-close-session="${r.id}">Tutup sesi</button></div><div class="meta msg"></div></div>` : ""}
+      ${openSession === r.id && testMarksReady ? `<div class="btns"><button data-test-session="${r.id}">${testSessions.has(r.id) ? "Bukan data uji" : "Tandai data uji"}</button></div>` : ""}
+      <div class="detail"></div>
+    </div>`).join("") + '<div class="note">Salinan dari HP petugas. Data di HP tetap sumber utama; sesi muncul di sini setelah HP online. Foto dibuka lewat tautan privat yang berlaku 10 menit.</div>';
+  $("ssStatus").onchange = e => { ssFilter.status = e.target.value; renderSessions(); };
+  $("ssMode").onchange = e => { ssFilter.mode = e.target.value; renderSessions(); };
+  $("ssQ").oninput = e => { ssFilter.q = e.target.value; clearTimeout(renderSessions.t); renderSessions.t = setTimeout(() => { renderSessions(); const i = $("ssQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 350); };
+  $("ssCsv").onclick = exportSessionsCsv;
+  $("ssView").querySelectorAll(".trip[data-id]").forEach(el => el.onclick = e => {
+    if (e.target.closest(".detail") || e.target.closest(".adminclose")) return;
+    openSession = openSession === el.dataset.id ? null : el.dataset.id;
+    renderSessions();
+  });
+  $("ssView").querySelectorAll("button[data-close-session]").forEach(btn => btn.onclick = async () => {
+    const box = btn.closest(".adminclose"), msg = box.querySelector(".msg");
+    const reason = box.querySelector("[data-f=reason]").value.trim(), withTrip = !!box.querySelector("[data-f=trip]")?.checked;
+    if (reason.length < 5) { msg.textContent = "Tulis alasan minimal 5 karakter."; return; }
+    const r = sessionsCache.find(x => x.id === btn.dataset.closeSession);
+    if (!confirm(`Tutup sesi ${r.mode} ${r.vehicle} sekarang dengan ${r.sacks + r.cartons} koli?${withTrip ? " Perjalanan untuk sopir akan dibuat." : ""} Tindakan ini tidak dapat dibatalkan.`)) return;
+    btn.disabled = true; msg.textContent = "menutup…";
+    const { error } = await sb.rpc("admin_close_session", { p_session: r.id, p_reason: reason, p_create_trip: withTrip });
+    if (error) { btn.disabled = false; if (await sessionLost(error)) return; msg.textContent = "Gagal: " + error.message; return; }
+    await loadSessions(); renderSessions();
+  });
+  $("ssView").querySelectorAll("button[data-test-session]").forEach(btn => btn.onclick = async e => {
+    e.stopPropagation();
+    const id = btn.dataset.testSession, on = testSessions.has(id);
+    const { error } = on ? await sb.from("test_marks").delete().eq("kind", "SESI").eq("ref_id", id) : await sb.from("test_marks").insert({ kind: "SESI", ref_id: id });
+    if (error) { if (await sessionLost(error)) return; alert("Gagal: " + error.message); return; }
+    on ? testSessions.delete(id) : testSessions.add(id); renderSessions();
+  });
+  if (openSession) loadSessionDetail(openSession);
+}
+// 033: sesi yang ditandai "data uji" (ikut terhapus pada Reset › Hanya data uji). Kosong bila server belum 033.
+let testSessions = new Set(), testMarksReady = false;
+async function loadTestSessions() {
+  const { data, error } = await sb.from("test_marks").select("ref_id").eq("kind", "SESI");
+  testMarksReady = !error; testSessions = new Set((data || []).map(x => x.ref_id));
+}
+
+async function loadSessionDetail(id) {
+  const box = $("ssView").querySelector(`.trip[data-id="${id}"] .detail`);
+  if (!box) return;
+  box.innerHTML = '<div class="meta">memuat riwayat & foto…</div>';
+  try {
+    const shadowCount = await sb.from("tally_ai_shadow").select("local_id", { count: "exact", head: true }).eq("session_id", id).then(r => r.count || 0, () => 0);
+    const adjustments = await fetchAll("tally_adjustments", "id,item_id,kind,delta,reason,refers_local_event_id,created_by,created_at", q => q.eq("session_id", id).order("created_at")).catch(() => []);
+    const [events, photosMuat, seals, handling] = await Promise.all([
+      fetchAll("tally_events", "local_event_id,kind,delta,before_count,after_count,reason,created_at,operation_id,item_id,weight_kg,op_type,corrects_local_event_id,device_id", q => q.eq("session_id", id).order("local_event_id")),
+      fetchAll("evidence_photos", "id,kind,object_path,sha256,bytes,width,height,count_revision,taken_at", q => q.eq("session_id", id).order("taken_at")),
+      tripsById.has(id) ? fetchAll("trip_seal_photos", "id,object_path,sha256,taken_at", q => q.eq("trip_id", id).order("taken_at")) : Promise.resolve([]),
+      fetchAll("tally_handling", "id,kind,reason,created_at,resolved_at,resolution,resolved_local_event_id", q => q.eq("session_id", id).order("created_at")).catch(() => []),
+    ]);
+    let planHtml = "";
+    if (tripsById.has(id)) {
+      const { data: plan } = await sb.rpc("trip_attendance_plan", { p_trip: id });
+      if (plan) {
+        const pl = plan.plan || {};
+        const cpLabel = { MENDATANG: "belum dibuka", BUKA: "terbuka", TERLAMBAT: "TERLAMBAT", DIHADIRI: "hadir", DIHADIRI_TERLAMBAT: "hadir (terlambat)", DIBATALKAN_TIBA: "batal (sudah tiba)", TERLEWAT: "TERLEWAT" };
+        planHtml = `<div class="meta" style="margin-top:6px"><b>Absensi perjalanan:</b> ${pl.set ? policyText({ ...pl, version: pl.version, schedule_minutes: pl.schedule_minutes || [] }) : esc(pl.note || "hanya absen tiba")}
+          ${(plan.checkpoints || []).map(c => `<br>#${c.no} ${wit(c.due_at)} (+${c.offset_minutes} mnt) • ${esc(cpLabel[c.status] || c.status)}${c.attendance_status ? " • " + esc(c.attendance_status) : ""}`).join("")}
+          ${pl.pattern === "ISTIRAHAT" ? "<br>Absen istirahat: " + plan.rest_count + "×" : ""}${plan.over_estimate ? "<br><b>Melewati estimasi durasi</b>" : ""}</div>`;
+      }
+    }
+    const photos = photosMuat.concat(seals.map(p => ({ ...p, kind: "SEGEL_TUJUAN", count_revision: null })));
+    let urls = {};
+    if (photos.length) {
+      const { data, error } = await sb.storage.from("evidence").createSignedUrls(photos.map(p => p.object_path), 600);
+      if (error) throw error;
+      data.forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; });
+    }
+    const session = sessionsCache.find(s => s.id === id);
+    const resLabel = { MASUK_TALLY: "siap → masuk tally (+1)", SUDAH_TERHITUNG: "sudah terhitung saat lewat batas", TIDAK_DITERIMA: "tidak diterima" };
+    const waiting = handling.filter(h => !h.resolved_at);
+    const cameraEv = events.filter(e => (e.operation_id || "").startsWith("kamera-"));
+    const handlingHtml = (handling.length || cameraEv.length) ? `<div class="meta" style="margin-top:6px"><b>Empat angka:</b> tally terkonfirmasi ${session ? session.sacks + session.cartons : "?"} koli
+      • menunggu penanganan ${waiting.length} (${waiting.filter(h => h.kind === "KARUNG").length} karung, ${waiting.filter(h => h.kind === "KARDUS").length} kardus)
+      • dari kamera (dikonfirmasi petugas) ${cameraEv.reduce((a, e) => a + e.delta, 0)} koli dalam ${cameraEv.length} batch
+      ${handling.map(h => `<br>${h.resolved_at ? "✓" : "⏳"} ${esc(h.kind.toLowerCase())} • ${esc(h.reason)} • dicatat ${wit(h.created_at)}${h.resolved_at ? " → " + esc(resLabel[h.resolution] || h.resolution) + " " + wit(h.resolved_at) + (h.resolved_local_event_id ? " (riwayat #" + h.resolved_local_event_id + ")" : "") : " • <b>MENUNGGU</b>"}`).join("")}</div>` : "";
+    if (!items.length) await loadCatalog().catch(() => {});
+    const manualCount = events.filter(e => e.op_type !== "KAMERA").reduce((a, e) => a + e.delta, 0);
+    const dualHtml = shadowCount ? `<div class="meta" style="margin-top:6px"><b>Latih AI (Dual):</b> manual ${manualCount} • AI ${shadowCount} • selisih ${shadowCount - manualCount > 0 ? "+" : ""}${shadowCount - manualCount}${manualCount > 0 ? " • cocok " + Math.max(0, Math.round(100 - Math.abs(shadowCount - manualCount) * 100 / manualCount)) + "%" : ""} — hitungan AI tidak masuk total</div>` : "";
+    box.innerHTML = planHtml + handlingHtml + itemRecapHtml(events) + dualHtml + adjustmentHtml(session, adjustments) +
+      (photos.length ? '<div class="photos">' + photos.map(p => `<figure>${urls[p.object_path] ? `<a href="${urls[p.object_path]}" target="_blank" rel="noopener"><img src="${urls[p.object_path]}" alt="${esc(photoLabel[p.kind])}"></a>` : '<div class="meta">file belum ada</div>'}
+        <figcaption>${esc(photoLabel[p.kind] || p.kind)} • ${wit(p.taken_at)}${session && p.count_revision !== null && p.count_revision !== session.event_count ? " • <b>usang</b>" : ""}<br>SHA-256 ${esc(p.sha256.slice(0, 12))}…</figcaption></figure>`).join("") + "</div>"
+        : '<div class="meta">Belum ada foto bukti terkirim.</div>') +
+      (events.length ? '<table class="ev"><tr><th>#</th><th>Jenis</th><th>Perubahan</th><th>Alasan</th><th>Waktu</th></tr>' + events.map(e =>
+        `<tr><td>${e.local_event_id}</td><td>${esc(opLabel[e.op_type] || "Catatan")}<br><span class="meta">${esc(e.kind)}</span>${e.corrects_local_event_id ? '<br><span class="meta">koreksi atas #' + e.corrects_local_event_id + "</span>" : ""}</td><td>${e.before_count} → ${e.after_count} (${e.delta > 0 ? "+" : ""}${e.delta})</td><td>${esc(e.reason)}${e.item_id ? '<br><span class="meta">barang ' + esc(items.find(i => i.id === e.item_id)?.name || e.item_id.slice(0, 8)) + "</span>" : ""}${e.weight_kg != null ? '<br><span class="meta">berat ' + esc(String(e.weight_kg).replace(".", ",")) + " kg</span>" : ""}${e.operation_id ? '<br><span class="meta">op ' + esc(e.operation_id.slice(0, 20)) + "</span>" : ""}</td><td>${wit(e.created_at)}${e.device_id ? '<br><span class="meta">perangkat ' + esc(e.device_id.slice(0, 8)) + "</span>" : ""}</td></tr>`).join("") + "</table>"
+        : '<div class="meta">Belum ada riwayat perubahan terkirim.</div>');
+    wireAdjustment(box, id);
+  } catch (e) {
+    box.innerHTML = '<div class="meta">Gagal memuat: ' + esc(e.message || e) + "</div>";
+  }
+}
+
+// ---------- R06.1 02c: jenis operasi + penyesuaian admin setelah final (D6) ----------
+const opLabel = { TAMBAH: "Tambah", TIMBANG: "Timbang", KAMERA: "Kamera", PENANGANAN: "Penanganan", KOREKSI: "Koreksi baris", KOREKSI_TOTAL: "Koreksi total", CHECKPOINT: "Ganti cara hitung" };
+function adjustmentHtml(session, adjustments) {
+  if (!session) return "";
+  const list = adjustments.length ? adjustments.map(a => `<br>${a.delta > 0 ? "+" : ""}${a.delta} ${esc(a.kind.toLowerCase())}${a.item_id ? " • " + esc(items.find(i => i.id === a.item_id)?.name || a.item_id.slice(0, 8)) : ""} • ${esc(a.reason)}${a.refers_local_event_id ? " • rujuk #" + a.refers_local_event_id : ""} • ${wit(a.created_at)} oleh ${esc(who(a.created_by))}`).join("") : "<br>Belum ada.";
+  const form = session.closed_at ? `<div class="adj" style="margin-top:6px">
+      <select data-a="item"><option value="">Tanpa barang</option>${items.filter(i => i.active).map(i => `<option value="${i.id}" data-k="${i.packaging}">${esc(i.name)}</option>`).join("")}</select>
+      <select data-a="kind"><option value="KARUNG">Karung</option><option value="KARDUS">Kardus</option></select>
+      <input type="number" data-a="delta" placeholder="+/- koli" style="width:90px">
+      <input type="number" data-a="ref" placeholder="rujuk # (opsional)" style="width:130px">
+      <input type="text" data-a="reason" placeholder="Alasan (wajib)" maxlength="300" style="min-width:220px">
+      <button class="primary" data-a="save">Catat penyesuaian</button><span class="meta adjmsg"></span></div>` : '<div class="meta">Penyesuaian admin hanya untuk sesi yang sudah final. Selama sesi aktif, petugas mengoreksi baris di HP.</div>';
+  return `<div class="meta" style="margin-top:6px"><b>Penyesuaian admin (setelah final, tidak mengubah sesi):</b>${list}</div>${form}`;
+}
+function wireAdjustment(box, sessionId) {
+  const save = box.querySelector("[data-a=save]");
+  if (!save) return;
+  const itemSel = box.querySelector("[data-a=item]"), kindSel = box.querySelector("[data-a=kind]");
+  itemSel.onchange = () => { const k = itemSel.selectedOptions[0]?.dataset.k; if (k) kindSel.value = k; };
+  save.onclick = async () => {
+    const msg = box.querySelector(".adjmsg");
+    const delta = parseInt(box.querySelector("[data-a=delta]").value, 10);
+    const ref = box.querySelector("[data-a=ref]").value;
+    const reason = box.querySelector("[data-a=reason]").value.trim();
+    if (!delta) { msg.textContent = " Isi jumlah (+/-), bukan 0."; return; }
+    if (reason.length < 3) { msg.textContent = " Alasan wajib (min. 3 huruf)."; return; }
+    if (!confirm(`Catat penyesuaian ${delta > 0 ? "+" : ""}${delta} ${kindSel.value.toLowerCase()}? Catatan ini permanen dan tidak mengubah sesi asli.`)) return;
+    save.disabled = true;
+    const { data: { user } } = await sb.auth.getUser();
+    const { error } = await sb.from("tally_adjustments").insert({ session_id: sessionId, item_id: itemSel.value || null, kind: kindSel.value, delta,
+      reason, refers_local_event_id: ref ? Number(ref) : null, created_by: user.id });
+    save.disabled = false;
+    if (error && await sessionLost(error)) return;
+    if (error) { msg.textContent = " Gagal: " + error.message; return; }
+    loadSessionDetail(sessionId);
+  };
+}
+
+// ---------- Wajah & absensi ----------
+// Pilot: keputusan cocok/tidak cocok diambil admin dengan membandingkan selfie terhadap wajah terdaftar yang DISETUJUI.
+const purposeLabel = { ENROLL: "Pendaftaran wajah", KEBERANGKATAN: "Verifikasi keberangkatan", ISTIRAHAT: "Absen istirahat", TIBA: "Absen tiba", MASUK: "Absen masuk kerja", PULANG: "Absen pulang kerja" };
+const facePill = s => ({ MENUNGGU: '<span class="pill wait">MENUNGGU</span>', MENUNGGU_VERIFIKASI: '<span class="pill wait">MENUNGGU</span>', AKTIF: '<span class="pill on">AKTIF</span>',
+  SAH: '<span class="pill on">SAH</span>', DITOLAK: '<span class="pill bad">DITOLAK</span>', TIDAK_COCOK: '<span class="pill bad">TIDAK COCOK</span>',
+  TIDAK_DAPAT_DINILAI: '<span class="pill off">TIDAK DAPAT DINILAI</span>', DICABUT: '<span class="pill off">DICABUT</span>' }[s] || esc(s));
+const liveText = l => l ? `liveness: ${esc((l.completed || []).join(" + ") || "-")} • ${esc(l.frames ?? "?")} gambar • ${l.duration_ms ? (l.duration_ms / 1000).toFixed(1) + " dtk" : "-"}${l.resets ? " • ulang " + esc(l.resets) + "×" : ""}` : "";
+let faceEnrolls = [], faceAtts = [];
+
+async function loadFace() {
+  const since = new Date(Date.now() - Number($("range").value) * 86400e3).toISOString();
+  [faceEnrolls, faceAtts] = await Promise.all([
+    fetchAll("face_enrollments", "id,user_id,version,status,photo_path,liveness,created_at,reviewed_at,review_note,approved_at", q => q.order("created_at", { ascending: false })),
+    fetchAll("attendance", "id,user_id,purpose,trip_id,enrollment_id,enrollment_version,photo_path,liveness,captured_at,received_at,latitude,longitude,accuracy_m,location_age_s,status,review_note,offline",
+      q => q.gte("received_at", since).order("received_at", { ascending: false })),
+  ]);
+  const shown = faceAtts.slice(0, 60);
+  const paths = [...new Set(faceEnrolls.filter(e => e.status !== "DITOLAK").map(e => e.photo_path).concat(shown.map(a => a.photo_path)))];
+  const urls = {};
+  for (let i = 0; i < paths.length; i += 100) {
+    const { data, error } = await sb.storage.from("evidence").createSignedUrls(paths.slice(i, i + 100), 600);
+    if (error) throw error;
+    data.forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; });
+  }
+  renderFace(urls, shown);
+}
+
+// Laporan kenyamanan W01 (R03): percobaan, keberhasilan pertama (tanpa ulang), median & p95 kamera siap → foto tersimpan;
+// buka kamera dan kirim dilaporkan terpisah. Ini target uji pilot, bukan bukti biometrik.
+function faceComfortReport() {
+  const rows = faceAtts.map(a => a.liveness).concat(faceEnrolls.filter(e => Date.parse(e.created_at) >= Date.now() - Number($("range").value) * 86400e3).map(e => e.liveness))
+    .filter(l => l && l.timing_ms && l.timing_ms.file_saved != null && l.timing_ms.first_frame != null);
+  if (!rows.length) return '<div class="acct meta">Laporan kenyamanan wajah: belum ada data waktu (APK v14+).</div>';
+  const pct = (arr, q) => { if (!arr.length) return null; const s = [...arr].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.ceil(q * s.length) - 1)]; };
+  const sec = ms => ms == null ? "–" : (ms / 1000).toFixed(1) + " dtk";
+  const capture = rows.map(l => l.timing_ms.file_saved - l.timing_ms.first_frame);
+  const open = rows.map(l => l.timing_ms.first_frame);
+  const upload = rows.filter(l => l.timing_ms.upload_done != null).map(l => l.timing_ms.upload_done - l.timing_ms.file_saved);
+  const firstTry = rows.filter(l => (l.resets || 0) === 0).length;
+  const within4 = capture.filter(x => x <= 4000).length;
+  return `<div class="acct"><b>Laporan kenyamanan wajah (W01) • ${rows.length} percobaan tercatat</b>
+    <div class="meta">Berhasil tanpa ulang: ${firstTry}/${rows.length} (${Math.round(100 * firstTry / rows.length)}%) • kamera siap → foto tersimpan: median ${sec(pct(capture, 0.5))}, p95 ${sec(pct(capture, 0.95))} • ≤4 dtk: ${within4}/${rows.length}</div>
+    <div class="meta">Terpisah: buka kamera median ${sec(pct(open, 0.5))} (p95 ${sec(pct(open, 0.95))}) • kirim foto median ${sec(pct(upload, 0.5))}${upload.length ? "" : " (belum tercatat)"}</div>
+    <div class="meta">Target uji usulan 2–4 dtk setelah kamera siap. Keberhasilan kedip bukan bukti identitas/liveness produksi.</div></div>`;
+}
+
+function renderFace(urls, shown) {
+  const byId = new Map(faceEnrolls.map(e => [e.id, e]));
+  const activeOf = uid => faceEnrolls.find(e => e.user_id === uid && e.status === "AKTIF");
+  const img = (path, label) => `<figure>${urls[path] ? `<a href="${urls[path]}" target="_blank" rel="noopener"><img src="${urls[path]}" alt="${esc(label)}"></a>` : '<div class="meta">foto belum tersedia</div>'}<figcaption>${esc(label)}</figcaption></figure>`;
+  const pending = faceEnrolls.filter(e => e.status === "MENUNGGU");
+  const waitingAtt = faceAtts.filter(a => a.status === "MENUNGGU_VERIFIKASI").length;
+  $("faceCount").textContent = pending.length + waitingAtt ? `(${pending.length + waitingAtt})` : "";
+  $("faceView").innerHTML =
+    faceComfortReport() + '<div class="note">Bandingkan selfie dengan wajah terdaftar yang disetujui. Nyatakan <b>SAH</b> hanya bila jelas orang yang sama dan foto tampak langsung (bukan foto dari layar/kertas). Liveness di HP hanya sinyal pendukung, bukan bukti identitas.</div>' +
+    `<h3>Pendaftaran wajah menunggu (${pending.length})</h3>` +
+    (pending.length ? pending.map(e => {
+      const old = activeOf(e.user_id);
+      return `<div class="acct" data-enroll="${e.id}">
+        <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(who(e.user_id))}</b>${facePill(e.status)}</div>
+        <div class="meta">versi ${e.version} • ${wit(e.created_at)} • ${liveText(e.liveness)}</div>
+        <div class="photos">${img(e.photo_path, "Pendaftaran baru v" + e.version)}${old ? img(old.photo_path, "Wajah aktif saat ini v" + old.version) : ""}</div>
+        <textarea data-note maxlength="300" rows="1" placeholder="Catatan (opsional)"></textarea>
+        <div class="btns"><button class="primary" data-act="AKTIF">Setujui wajah</button><button data-act="DITOLAK">Tolak</button></div>
+        <div class="meta msg"></div></div>`;
+    }).join("") : '<div class="acct meta">Tidak ada.</div>') +
+    `<h3>Absensi (${$("range").selectedOptions[0].text}, ${faceAtts.length}${faceAtts.length > shown.length ? ", tampil " + shown.length : ""})</h3>` +
+    (shown.length ? shown.map(a => {
+      const ref = activeOf(a.user_id) || byId.get(a.enrollment_id);
+      const approved = byId.get(a.enrollment_id)?.approved_at;
+      const loc = a.latitude != null ? `<a href="https://www.openstreetmap.org/?mlat=${a.latitude}&mlon=${a.longitude}#map=17/${a.latitude}/${a.longitude}" target="_blank" rel="noopener">${Number(a.latitude).toFixed(5)}, ${Number(a.longitude).toFixed(5)}</a> ±${a.accuracy_m != null ? Math.round(a.accuracy_m) : "?"} m (umur ${a.location_age_s ?? "?"} dtk)` : "lokasi tidak ada";
+      return `<div class="acct" data-att="${a.id}">
+        <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(who(a.user_id))} • ${esc(purposeLabel[a.purpose] || a.purpose)}</b><span>${a.offline ? '<span class="pill wait" title="Diambil tanpa sinyal: tantangan kedip dibuat di HP, bukan server">OFFLINE</span> ' : ""}${facePill(a.status)}</span></div>
+        ${a.offline ? `<div class="meta"><b>Absen offline</b> • tanpa tantangan server • waktu ${esc(({ SELANG_MONOTON: "dari selang jam internal HP (tidak terpengaruh jam HP diubah)", JAM_HP_DIKOREKSI: "jam HP dikoreksi selisih " + (a.liveness?.offline?.server_skew_s ?? "?") + " dtk", JAM_HP: "dari jam HP" })[a.liveness?.offline?.time_basis] || "dari jam HP")} • terkirim ${Math.max(0, Math.round((Date.parse(a.received_at) - Date.parse(a.captured_at)) / 60000))} menit setelah foto</div>` : ""}
+        <div class="meta">diambil ${wit(a.captured_at)} • diterima ${wit(a.received_at)}${a.trip_id ? " • perjalanan " + esc(a.trip_id.slice(0, 8)) : ""}<br>${loc}<br>${liveText(a.liveness)} • enrollment v${a.enrollment_version}${a.review_note ? "<br>Catatan: " + esc(a.review_note) : ""}</div>
+        <div class="photos">${img(a.photo_path, "Selfie absensi")}${ref ? img(ref.photo_path, `Wajah terdaftar v${ref.version} (${ref.status})`) : ""}</div>
+        ${a.status === "MENUNGGU_VERIFIKASI" ? `<textarea data-note maxlength="300" rows="1" placeholder="Catatan (wajib bila tidak cocok)"></textarea>
+        <div class="btns"><button class="primary" data-act="SAH" ${approved ? "" : "disabled title=\"Setujui pendaftaran wajah akun ini dulu\""}>SAH (cocok)</button><button data-act="TIDAK_COCOK">Tidak cocok</button><button data-act="TIDAK_DAPAT_DINILAI">Tidak dapat dinilai</button></div>
+        ${approved ? "" : '<div class="meta">Pendaftaran wajah akun ini belum disetujui — setujui dulu di atas sebelum menyatakan SAH.</div>'}` : ""}
+        <div class="meta msg"></div></div>`;
+    }).join("") : '<div class="acct meta">Belum ada absensi pada rentang ini.</div>');
+  $("faceView").querySelectorAll(".acct button[data-act]").forEach(btn => btn.onclick = async () => {
+    const box = btn.closest(".acct"), act = btn.dataset.act, note = box.querySelector("[data-note]")?.value.trim() || null;
+    if ((act === "TIDAK_COCOK" || act === "DITOLAK") && !note) { box.querySelector(".msg").textContent = "Isi catatan alasannya dulu."; return; }
+    btn.disabled = true;
+    const { error } = box.dataset.enroll
+      ? await sb.rpc("review_enrollment", { p_id: box.dataset.enroll, p_decision: act, p_note: note })
+      : await sb.rpc("review_attendance", { p_id: box.dataset.att, p_decision: act, p_note: note });
+    btn.disabled = false;
+    if (error) { if (await sessionLost(error)) return; box.querySelector(".msg").textContent = "Gagal: " + error.message; return; }
+    await loadFace();
+  });
+}
+
+// ---------- Armada: perjalanan kosong, antrean muat, ubah tujuan ----------
+// Siklus: MUAT → perjalanan bermuatan → bongkar → sopir mulai perjalanan KOSONG → tiba di pool (menunggu giliran muat) → MUAT lagi.
+// Admin hanya dapat mengubah tujuan perjalanan KOSONG yang belum tiba; perubahan berlaku setelah sopir menerima di HP.
+const tripStatusLabel = { MENUNGGU_BERANGKAT: "menunggu berangkat", DALAM_PERJALANAN: "dalam perjalanan", TIBA: "tiba (serah segel)",
+  MENUNGGU_PENERIMAAN: "segel diserahkan", BUYER_SEAL_VERIFICATION_COMPLETED: "selesai di pembeli", INTERNAL_RECEIPT_COMPLETED: "penerimaan tuntas",
+  SELESAI_KOSONG: "tiba kosong • menunggu muat", DITUTUP_ADMIN: "ditutup admin" };
+const changeLabel = { MENUNGGU: '<span class="pill wait">MENUNGGU JAWABAN SOPIR</span>', DITERIMA: '<span class="pill on">DITERIMA</span>',
+  DITOLAK: '<span class="pill bad">TIDAK BISA</span>', BATAL: '<span class="pill off">BATAL</span>' };
+let fleetTrips = [], fleetChanges = [];
+const segLabel = t => t.trip_kind === "MUATAN" ? "BERMUATAN" : t.empty_segment === "KEMBALI_KOSONG" ? "KEMBALI KOSONG" : t.empty_segment === "PERPINDAHAN_KOSONG" ? "PERPINDAHAN KOSONG" : "KOSONG";
+async function loadFleet() {
+  await loadCatalog();
+  fleetTrips = await fetchAll("trips", "id,driver_user_id,vehicle,vehicle_id,origin,destination,destination_id,status,trip_kind,empty_segment,unload_status,unload_note,unload_reported_at,muat_sacks,muat_cartons,departed_at,arrived_at,created_at,updated_at,note,assigned_by,admin_close_reason",
+    q => q.gte("created_at", new Date(Date.now() - 14 * 864e5).toISOString()).order("created_at", { ascending: false }));
+  fleetChanges = await fetchAll("trip_destination_changes", "id,trip_id,old_destination,new_destination,note,status,created_at,responded_at,response_note",
+    q => q.order("created_at", { ascending: false })).catch(() => []);
+  renderFleet();
+}
+function renderFleet() {
+  const pools = warehouses.filter(w => w.active && (w.kind === "GUDANG_SENDIRI" || w.kind === "POOL"));
+  const poolOpts = sel => pools.map(w => `<option value="${w.id}" ${w.id === sel ? "selected" : ""}>${esc(w.name)}</option>`).join("");
+  const drivers = [...profiles.values()].filter(p => p.can_drive && p.status === "AKTIF");
+  const latest = id => fleetTrips.find(t => t.driver_user_id === id);
+  const active = id => fleetTrips.find(t => t.driver_user_id === id && ["MENUNGGU_BERANGKAT", "DALAM_PERJALANAN", "TIBA"].includes(t.status));
+  const waiting = drivers.map(d => ({ d, t: latest(d.user_id) })).filter(x => x.t && x.t.status === "SELESAI_KOSONG")
+    .sort((a, b) => new Date(a.t.arrived_at) - new Date(b.t.arrived_at));
+  const pending = fleetChanges.filter(c => c.status === "MENUNGGU").length;
+  $("fleetCount").textContent = pending ? "(" + pending + ")" : "";
+  const queueHtml = waiting.length ? waiting.map((x, i) => `<div class="meta">#${i + 1} • <b>${esc(x.t.vehicle)}</b> • ${esc(x.d.full_name)} • di ${esc(x.t.destination)} sejak ${wit(x.t.arrived_at)}</div>`).join("")
+    : '<div class="meta">Tidak ada kendaraan yang menunggu giliran muat.</div>';
+  const driverCard = d => {
+    const a = active(d.user_id), l = latest(d.user_id);
+    const changes = a ? fleetChanges.filter(c => c.trip_id === a.id) : [];
+    const track = (typeof trips !== "undefined" ? trips : []).filter(t => t.owner_id === d.user_id && t.last).sort((a, b) => Date.parse(b.last.captured_at) - Date.parse(a.last.captured_at))[0];
+    const posLine = track ? `<div class="meta">Posisi terakhir ${ago(track.age)} lalu (${wit(track.last.captured_at)})${track.active ? (track.stale ? " • <b>GPS terlambat</b>" : " • GPS aktif") : " • GPS berhenti"} <button data-map="${track.id}" style="padding:2px 8px;font-size:12px">Lihat di peta</button></div>` : '<div class="meta">Belum ada posisi GPS pada rentang Pelacakan.</div>';
+    let html = `<div class="acct" data-driver="${d.user_id}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(d.full_name)}</b>
+      <span class="meta">${a ? segLabel(a) + " • " + esc(tripStatusLabel[a.status] || a.status) : l ? segLabel(l) + " • " + esc(tripStatusLabel[l.status] || l.status) : "belum ada perjalanan"}</span></div>`;
+    html += posLine;
+    if (l && l.status === "DITUTUP_ADMIN") html += `<div class="meta"><b>Perjalanan terakhir ditutup admin:</b> ${esc(l.admin_close_reason || "")}</div>`;
+    if (!a && l && l.trip_kind === "MUATAN" && !["MENUNGGU_BERANGKAT", "DITUTUP_ADMIN"].includes(l.status)) html += `<div class="meta">Laporan bongkar sopir: ${l.unload_status === "KOSONG" ? "mobil kosong " + wit(l.unload_reported_at) : l.unload_status === "MASIH_ADA_BARANG" ? "<b>MASIH MEMBAWA BARANG</b> — " + esc(l.unload_note || "") : "belum dilaporkan"}</div>`;
+    if (a) {
+      html += `<div class="meta">${esc(a.vehicle)} • ${esc(a.origin)} → <b>${esc(a.destination)}</b>${a.trip_kind === "MUATAN" ? " • muatan " + (a.muat_sacks + a.muat_cartons) + " koli" : ""}${a.assigned_by ? " • ditugaskan admin" : ""}${a.note ? "<br>Catatan: " + esc(a.note) : ""}</div>`;
+      if (a.trip_kind === "KOSONG" && ["MENUNGGU_BERANGKAT", "DALAM_PERJALANAN"].includes(a.status)) {
+        html += `<div class="grid" data-trip="${a.id}"><select data-f="dest">${poolOpts(a.destination_id)}</select><input type="text" data-f="note" maxlength="300" placeholder="Catatan untuk sopir (opsional)">
+          <button data-act="change">Minta ubah tujuan</button></div>`;
+      } else if (a.trip_kind === "MUATAN") {
+        html += '<div class="meta">Tujuan perjalanan bermuatan tidak diubah dari sini (dibekukan saat MUAT selesai).</div>';
+      }
+      html += changes.map(c => `<div class="meta">${changeLabel[c.status] || esc(c.status)} ${esc(c.old_destination)} → ${esc(c.new_destination)} • ${wit(c.created_at)}${c.note ? " • " + esc(c.note) : ""}${c.response_note ? "<br>Jawaban sopir: " + esc(c.response_note) : ""}${c.status === "MENUNGGU" ? ` <button data-act="cancel" data-change="${c.id}">Batalkan</button>` : ""}</div>`).join("");
+    } else {
+      const vOpts = vehicles.filter(v => v.active).map(v => `<option value="${v.id}" ${l && l.vehicle_id === v.id ? "selected" : ""}>${esc(v.plate_display)}</option>`).join("");
+      html += `${l && l.status === "SELESAI_KOSONG" ? `<div class="meta">Menunggu giliran muat di ${esc(l.destination)} sejak ${wit(l.arrived_at)}</div>` : ""}
+        <div class="grid" data-assign="${d.user_id}"><select data-f="vehicle">${vOpts}</select><select data-f="dest">${poolOpts(l && l.destination_id)}</select>
+        <input type="text" data-f="note" maxlength="300" placeholder="Catatan untuk sopir (opsional)"><button data-act="assign">Tugaskan perjalanan kosong</button></div>`;
+    }
+    const closable = a || (l && l.status === "MENUNGGU_PENERIMAAN" ? l : null);
+    if (closable) html += `<div class="grid" data-close="${closable.id}"><input type="text" class="wide" data-f="reason" maxlength="300" placeholder="Alasan menutup perjalanan ${esc(closable.vehicle)} (wajib)">
+      <button data-act="closetrip">Tutup perjalanan (admin)</button></div>`;
+    return html + '<div class="msg meta"></div></div>';
+  };
+  $("fleetView").innerHTML = `<div class="acct"><b>Antrean menunggu muat</b> (urut waktu tiba)${queueHtml}</div>` + drivers.map(driverCard).join("") +
+    '<div class="note">Sopir memulai perjalanan kosong sendiri dari HP (Mulai perjalanan kosong / balik), atau admin menugaskannya di sini. Ubah tujuan hanya untuk mobil KOSONG yang belum tiba; tujuan berubah setelah sopir menekan <b>Terima</b> di HP (notifikasi muncul saat GPS/aplikasi berjalan). Tujuan kosong dipilih dari gudang berjenis <b>Gudang sendiri</b> atau <b>Pool kendaraan</b> (pool tidak muncul sebagai tujuan barang di sesi tally). Sopir harus melaporkan "bongkar selesai — mobil kosong" sebelum kembali kosong.</div>';
+  $("fleetView").querySelectorAll("button[data-map]").forEach(btn => btn.onclick = () => { selected = btn.dataset.map; renderList(); renderMap(true); });
+  $("fleetView").querySelectorAll("button[data-act]").forEach(btn => btn.onclick = async () => {
+    const box = btn.closest(".acct"), msg = box.querySelector(".msg");
+    const row = btn.closest(".grid");
+    const v = f => row?.querySelector(`[data-f=${f}]`)?.value.trim();
+    msg.textContent = "mengirim…";
+    let res;
+    if (btn.dataset.act === "change") res = await sb.rpc("request_destination_change", { p_trip: row.dataset.trip, p_destination_id: v("dest"), p_note: v("note") || null });
+    if (btn.dataset.act === "assign") {
+      if (!v("vehicle")) { msg.textContent = "Pilih kendaraan (daftarkan di tab Kendaraan)."; return; }
+      if (!confirm("Tugaskan perjalanan kosong? Sopir menerima notifikasi di HP.")) { msg.textContent = ""; return; }
+      res = await sb.rpc("assign_empty_trip", { p_driver: row.dataset.assign, p_vehicle_id: v("vehicle"), p_destination_id: v("dest"), p_note: v("note") || null });
+    }
+    if (btn.dataset.act === "cancel") res = await sb.rpc("cancel_destination_change", { p_change: btn.dataset.change });
+    if (btn.dataset.act === "closetrip") {
+      const reason = v("reason") || "";
+      if (reason.length < 5) { msg.textContent = "Tulis alasan minimal 5 karakter."; return; }
+      if (!confirm("Tutup perjalanan ini sebagai DITUTUP ADMIN? Sopir menerima pemberitahuan dan bisa memulai perjalanan berikutnya. Tidak dapat dibatalkan.")) { msg.textContent = ""; return; }
+      res = await sb.rpc("admin_close_trip", { p_trip: row.dataset.close, p_reason: reason });
+    }
+    if (res.error) { if (await sessionLost(res.error)) return; msg.textContent = "Gagal: " + res.error.message; return; }
+    await loadFleet();
+  });
+}
+
+// ---------- Ringkasan untuk Owner (Admin Tahap 2) ----------
+let sumRange = "today";
+const WIT_OFFSET = 9 * 3600e3;
+function witDayStart(ms) { return Math.floor((ms + WIT_OFFSET) / 864e5) * 864e5 - WIT_OFFSET; }
+function sumWindow() {
+  const today = witDayStart(Date.now());
+  return { today: [today, today + 864e5, "Hari ini"], yesterday: [today - 864e5, today, "Kemarin"],
+    d7: [today - 6 * 864e5, today + 864e5, "7 hari"], d30: [today - 29 * 864e5, today + 864e5, "30 hari"] }[sumRange];
+}
+const fmt0 = n => Number(n || 0).toLocaleString("id-ID");
+// Berat kg bulat sejak 23 Nov 2026; data lama berdesimal tetap tampil (maks 1 angka di belakang koma).
+const fmtKg = n => Number(n || 0).toLocaleString("id-ID", { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+
+async function loadSummary() {
+  await loadCatalog().catch(() => {});
+  const [from, to, label] = sumWindow();
+  const iso = ms => new Date(ms).toISOString();
+  const sessions = await fetchAll("tally_sessions", "id,mode,vehicle,origin,destination,officer,sacks,cartons,started_at,closed_at,source_session_id",
+    q => q.gte("started_at", iso(from)).lt("started_at", iso(to)).order("started_at", { ascending: false }));
+  const openAll = await fetchAll("tally_sessions", "id", q => q.is("closed_at", null)).catch(() => []);
+  const ids = sessions.map(x => x.id);
+  let events = [], shadows = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const chunk = ids.slice(i, i + 100);
+    events.push(...await fetchAll("tally_events", "session_id,kind,delta,item_id,weight_kg,op_type,corrects_local_event_id,local_event_id", q => q.in("session_id", chunk)));
+    shadows.push(...await fetchAll("tally_ai_shadow", "session_id", q => q.in("session_id", chunk)).catch(() => []));
+  }
+  const trips = await fetchAll("trips", "id,status,trip_kind,receipt_session_id,driver_user_id,updated_at", q => q.gte("created_at", iso(Date.now() - 30 * 864e5))).catch(() => []);
+  // Sumber MUAT untuk penerimaan: source_session_id (kiriman) atau trips.receipt_session_id (perjalanan; id trip = id sesi MUAT).
+  const srcIds = new Set();
+  sessions.filter(x => x.mode === "BONGKAR").forEach(b => { const src = b.source_session_id || trips.find(t => t.receipt_session_id === b.id)?.id; if (src) srcIds.add(src); });
+  const missing = [...srcIds].filter(id => !sessions.some(x => x.id === id));
+  const srcRows = missing.length ? await fetchAll("tally_sessions", "id,vehicle,sacks,cartons,closed_at", q => q.in("id", missing.slice(0, 100))).catch(() => []) : [];
+  const byId = new Map(sessions.concat(srcRows).map(x => [x.id, x]));
+  renderSummary({ label, sessions, events, shadows, trips, byId, openCount: openAll.length });
+}
+
+function renderSummary({ label, sessions, events, shadows, trips, byId, openCount }) {
+  const total = x => x.sacks + x.cartons;
+  const muat = sessions.filter(x => x.mode === "MUAT"), bongkar = sessions.filter(x => x.mode === "BONGKAR");
+  const sum = (arr, f) => arr.reduce((a, x) => a + f(x), 0);
+  // Penimbangan yang dibatalkan lewat koreksi baris tidak dihitung beratnya.
+  const corr = new Map();
+  events.filter(e => e.corrects_local_event_id).forEach(e => { const k = e.session_id + ":" + e.corrects_local_event_id; corr.set(k, (corr.get(k) || 0) + e.delta); });
+  const weighed = events.filter(e => e.weight_kg != null && (1 + (corr.get(e.session_id + ":" + e.local_event_id) || 0)) > 0);
+  const kg = sum(weighed, e => Number(e.weight_kg));
+  const diffs = bongkar.map(b => {
+    const srcId = b.source_session_id || trips.find(t => t.receipt_session_id === b.id)?.id;
+    const src = srcId && byId.get(srcId);
+    return src ? { b, src, d: total(b) - total(src) } : null;
+  }).filter(Boolean);
+  const diffBad = diffs.filter(x => x.b.closed_at && x.d !== 0);
+  const onRoad = trips.filter(t => t.status === "DALAM_PERJALANAN").length;
+  const waiting = new Set(trips.filter(t => t.status === "SELESAI_KOSONG").map(t => t.driver_user_id)).size;
+  const kpi = (v, l, warn) => `<div class="kpi ${warn ? "warn" : ""}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+  // Per gudang: MUAT di asal, BONGKAR di tujuan.
+  const wh = new Map();
+  const add = (name, key, n) => { const r = wh.get(name) || { muat: 0, bongkar: 0, ses: 0 }; r[key] += n; r.ses++; wh.set(name, r); };
+  muat.forEach(x => add(x.origin, "muat", total(x)));
+  bongkar.forEach(x => add(x.destination, "bongkar", total(x)));
+  // Per barang (dari event).
+  const sessMode = new Map(sessions.map(x => [x.id, x.mode]));
+  const it = new Map();
+  events.forEach(e => {
+    const key = e.item_id || "tanpa-" + e.kind;
+    const r = it.get(key) || { name: e.item_id ? (items.find(i => i.id === e.item_id)?.name || "barang " + e.item_id.slice(0, 8)) : "Tanpa barang (" + e.kind.toLowerCase() + ")", muat: 0, bongkar: 0, kg: 0, w: 0 };
+    if (sessMode.get(e.session_id) === "MUAT") r.muat += e.delta; else r.bongkar += e.delta;
+    it.set(key, r);
+  });
+  weighed.forEach(e => { const r = it.get(e.item_id || "tanpa-" + e.kind); if (r) { r.kg += Number(e.weight_kg); r.w++; } });
+  // Latih AI per sesi (Dual).
+  const shadowBy = new Map(); shadows.forEach(a => shadowBy.set(a.session_id, (shadowBy.get(a.session_id) || 0) + 1));
+  const dual = [...shadowBy.entries()].map(([sid, ai]) => {
+    const manual = events.filter(e => e.session_id === sid && e.op_type !== "KAMERA").reduce((a, e) => a + e.delta, 0);
+    return { s: byId.get(sid), ai, manual, acc: manual > 0 ? Math.max(0, Math.round(100 - Math.abs(ai - manual) * 100 / manual)) : null };
+  });
+  const rangeBtns = [["today", "Hari ini"], ["yesterday", "Kemarin"], ["d7", "7 hari"], ["d30", "30 hari"]]
+    .map(([k, l]) => `<button data-range="${k}" class="${k === sumRange ? "primary" : ""}">${l}</button>`).join("");
+  const table = (head, rows) => rows.length ? `<table class="sum"><tr>${head}</tr>${rows.join("")}</table>` : '<div class="meta">Tidak ada data.</div>';
+  $("sumView").innerHTML = `<div class="filters">${rangeBtns}<span class="meta" style="align-self:center">Waktu WIT • sesi dihitung menurut jam mulai</span></div>
+    <div class="kpis">
+      ${kpi(fmt0(sum(muat, total)), "koli MUAT (" + muat.length + " sesi)")}
+      ${kpi(fmt0(sum(bongkar, total)), "koli BONGKAR (" + bongkar.length + " sesi)")}
+      ${kpi(fmtKg(kg) + " kg", "berat tertimbang (" + weighed.length + " koli)")}
+      ${kpi(fmt0(openCount), "sesi tally masih aktif (semua tanggal)", openCount > 0)}
+      ${kpi(fmt0(onRoad), "kendaraan dalam perjalanan")}
+      ${kpi(fmt0(waiting), "sopir menunggu muat")}
+      ${kpi(fmt0(diffBad.length), "penerimaan dengan selisih", diffBad.length > 0)}
+    </div>
+    <div class="acct"><b>Per gudang — ${esc(label)}</b>${table('<th>Gudang</th><th class="n">MUAT (koli)</th><th class="n">BONGKAR (koli)</th><th class="n">Sesi</th>',
+      [...wh.entries()].sort((a, b) => (b[1].muat + b[1].bongkar) - (a[1].muat + a[1].bongkar)).map(([n, r]) => `<tr><td>${esc(n)}</td><td class="n">${fmt0(r.muat)}</td><td class="n">${fmt0(r.bongkar)}</td><td class="n">${r.ses}</td></tr>`))}</div>
+    <div class="acct"><b>Per barang — ${esc(label)}</b>${table('<th>Barang</th><th class="n">MUAT</th><th class="n">BONGKAR</th><th class="n">Berat (kg)</th><th class="n">Koli ditimbang</th>',
+      [...it.values()].sort((a, b) => (b.muat + b.bongkar) - (a.muat + a.bongkar)).map(r => `<tr><td>${esc(r.name)}</td><td class="n">${fmt0(r.muat)}</td><td class="n">${fmt0(r.bongkar)}</td><td class="n">${r.w ? fmtKg(r.kg) : "—"}</td><td class="n">${r.w || "—"}</td></tr>`))}</div>
+    <div class="acct"><b>Selisih penerimaan</b> (BONGKAR dibanding MUAT asal)${table('<th>Kendaraan</th><th class="n">MUAT</th><th class="n">Diterima</th><th class="n">Selisih</th><th>Status</th>',
+      diffs.map(x => `<tr><td>${esc(x.b.vehicle)}</td><td class="n">${total(x.src)}</td><td class="n">${total(x.b)}</td><td class="n" style="${x.d && x.b.closed_at ? "color:var(--bad);font-weight:700" : ""}">${x.d > 0 ? "+" : ""}${x.d}</td><td>${x.b.closed_at ? "final" : "belum final"}</td></tr>`))}</div>
+    <div class="acct"><b>Latih AI (Dual)</b>${table('<th>Sesi</th><th class="n">Manual</th><th class="n">AI</th><th class="n">Selisih</th><th class="n">Cocok</th>',
+      dual.map(x => `<tr><td>${esc(x.s ? x.s.mode + " • " + x.s.vehicle : "sesi")}</td><td class="n">${x.manual}</td><td class="n">${x.ai}</td><td class="n">${x.ai - x.manual > 0 ? "+" : ""}${x.ai - x.manual}</td><td class="n">${x.acc == null ? "—" : x.acc + "%"}</td></tr>`))}</div>
+    <div class="note">Angka dari salinan server (HP mengirim saat online); sesi yang belum terkirim belum terhitung. Per barang dihitung dari riwayat event, termasuk koreksi. Hitungan AI mode Dual tidak masuk total.</div>`;
+  $("sumView").querySelectorAll("[data-range]").forEach(b => b.onclick = async () => { sumRange = b.dataset.range; $("sumView").innerHTML = '<div class="acct meta">memuat ringkasan…</div>'; await loadSummary().catch(e => $("sumView").innerHTML = '<div class="acct meta">Gagal: ' + esc(e.message || e) + "</div>"); });
+}
+
+// ---------- Admin (026): daftar/tambah/cabut admin + ganti password saya ----------
+// Password hanya diketik di kolom ini, dikirim lewat HTTPS, lalu kolom dikosongkan. Tidak disimpan/ditampilkan.
+const IS = 'style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;width:100%;margin-top:4px;box-sizing:border-box"';
+async function renderAdmins() {
+  const [{ data: list, error }, { data: u }] = await Promise.all([sb.rpc("admin_list"), sb.auth.getUser()]);
+  if (error) throw error;
+  if (!profiles.size) await loadProfiles().catch(() => {});
+  const me = u?.user?.id, ids = new Set((list || []).map(a => a.user_id));
+  const cands = [...profiles.values()].filter(p => !ids.has(p.user_id) && p.email && p.status === "AKTIF");
+  const pw = (c, ph) => `<input type="password" data-c="${c}" placeholder="${ph}" autocomplete="new-password" ${IS}>`;
+  $("admView").innerHTML = `
+    <div class="acct"><b>Admin terdaftar (${(list || []).length})</b>${(list || []).map(a => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px" data-uid="${a.user_id}">
+        <div><div>${esc(a.full_name || a.email)}${a.is_owner ? ' <span class="pill wait">OWNER</span>' : ""}${a.user_id === me ? ' <span class="pill on">Anda</span>' : ""}</div><div class="meta">${esc(a.email)} • sejak ${wit(a.created_at)}</div></div>
+        ${a.user_id === me || a.is_owner || !IS_OWNER ? "" : '<button data-adm="revoke">Cabut admin</button>'}
+      </div>`).join("")}<div class="meta msg"></div></div>
+    <div class="acct" id="admMine"><b>Ganti password saya</b>
+      <input type="text" value="${esc(u?.user?.email || "")}" autocomplete="username" style="display:none">
+      ${pw("cur", "Password saat ini")}${pw("n1", "Password baru (min. 10 karakter)")}${pw("n2", "Ulangi password baru")}
+      <div class="btns"><button class="primary" data-adm="mine">Ganti password</button></div><div class="meta msg"></div></div>
+    ${IS_OWNER ? "" : '<div class="acct meta">Menambah/mencabut admin, reset data, dan rilis APK <b>khusus OWNER</b>.</div>'}
+    <div class="acct new" id="admNew" style="${IS_OWNER ? "" : "display:none"}"><b>+ Tambah admin baru (akun baru)</b>
+      <input type="text" data-c="email" placeholder="Email" autocomplete="off" ${IS}>
+      <input type="text" data-c="name" placeholder="Nama lengkap" maxlength="80" ${IS}>
+      ${pw("p1", "Password sementara (min. 10 karakter)")}${pw("p2", "Ulangi password sementara")}
+      <div class="btns"><button class="primary" data-adm="create">Buat akun admin</button></div><div class="meta msg"></div></div>
+    <div class="acct" id="admPromote" style="${IS_OWNER ? "" : "display:none"}"><b>Jadikan admin dari akun yang sudah ada</b>
+      <select data-c="who" style="width:100%;margin-top:4px"><option value="">— pilih akun aktif —</option>${cands.map(p => `<option value="${p.user_id}">${esc(p.full_name)} • ${esc(p.email)} (${p.can_drive ? "Sopir" : p.can_tally ? "Petugas tally" : "tanpa peran"})</option>`).join("")}</select>
+      <div class="meta">Akun admin tidak lagi memakai menu sopir/petugas tally di aplikasi. Untuk petugas lapangan, sebaiknya buat akun admin terpisah.</div>
+      <div class="btns"><button data-adm="promote">Jadikan admin</button></div><div class="meta msg"></div></div>
+    <div class="note">OWNER tidak dapat dicabut. Admin tidak dapat mencabut haknya sendiri, sehingga selalu tersisa minimal satu admin. Password admin lain tidak dapat disetel dari halaman ini (mencegah penyamaran); admin yang lupa password dipulihkan oleh Owner lewat dasbor Supabase (Authentication → Users). Semua perubahan tercatat di jejak audit.</div>`;
+  $("admView").querySelectorAll("button[data-adm]").forEach(b => b.onclick = () => adminAction(b, me));
+}
+
+async function adminAction(btn, me) {
+  const box = btn.closest(".acct"), msg = box.querySelector(".msg"), act = btn.dataset.adm;
+  const val = c => box.querySelector(`[data-c=${c}]`)?.value ?? "";
+  const clear = () => box.querySelectorAll('input[type="password"]').forEach(i => { i.value = ""; });
+  const fail = async e => { clear(); btn.disabled = false; if (await sessionLost(e)) return; let d = e.message || String(e); try { d = (await e.context.json()).error || d; } catch (_) {} msg.textContent = "Gagal: " + d; };
+  try {
+    if (act === "revoke") {
+      const row = btn.closest("[data-uid]"), uid = row.dataset.uid;
+      if (!confirm("Cabut hak admin " + row.querySelector("div").textContent.trim() + "? Akunnya tetap ada, tetapi tidak bisa membuka halaman admin.")) return;
+      btn.disabled = true;
+      const { error } = await sb.rpc("admin_revoke", { p_user: uid }); if (error) return fail(error);
+      return renderAdmins();
+    }
+    if (act === "promote") {
+      const uid = val("who"); if (!uid) { msg.textContent = "Pilih akun."; return; }
+      const p = profiles.get(uid);
+      if (!confirm("Jadikan " + (p?.full_name || "akun ini") + " admin? Ia bisa mengelola semua akun, sesi, dan rilis aplikasi.")) return;
+      btn.disabled = true;
+      const { error } = await sb.rpc("admin_grant", { p_user: uid, p_note: "dijadikan admin lewat halaman admin" }); if (error) return fail(error);
+      return renderAdmins();
+    }
+    if (act === "create") {
+      const email = val("email").trim().toLowerCase(), name = val("name").trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = "Email tidak valid."; return; }
+      if (name.length < 2) { msg.textContent = "Nama minimal 2 huruf."; return; }
+      if (val("p1").length < 10) { msg.textContent = "Password sementara admin minimal 10 karakter."; return; }
+      if (val("p1") !== val("p2")) { msg.textContent = "Kedua password tidak sama."; return; }
+      if ([...profiles.values()].some(p => (p.email || "").toLowerCase() === email)) { msg.textContent = "Email ini sudah punya akun — gunakan 'Jadikan admin dari akun yang sudah ada'."; return; }
+      btn.disabled = true; msg.textContent = "membuat…";
+      const { data, error } = await sb.functions.invoke("admin-accounts", { body: { action: "create", role: "admin", email, full_name: name, password: val("p1") } });
+      clear(); btn.disabled = false;
+      if (error) return fail(error);
+      if (data?.error) { msg.textContent = "Gagal: " + data.error; return; }
+      await loadProfiles().catch(() => {}); await renderAdmins();
+      $("admNew").querySelector(".msg").textContent = "Admin dibuat" + (data.warning ? " — " + data.warning : "") + ". Berikan email & password sementara secara langsung, minta ia segera menggantinya di menu ini.";
+      return;
+    }
+    if (act === "mine") {
+      const { data: u } = await sb.auth.getUser(); const email = u?.user?.email;
+      if (!val("cur")) { msg.textContent = "Isi password saat ini."; return; }
+      if (val("n1").length < 10) { msg.textContent = "Password baru minimal 10 karakter."; return; }
+      if (val("n1") !== val("n2")) { msg.textContent = "Kedua password baru tidak sama."; return; }
+      if (val("n1") === val("cur")) { msg.textContent = "Password baru harus berbeda."; return; }
+      btn.disabled = true; msg.textContent = "memeriksa…";
+      const check = await sb.auth.signInWithPassword({ email, password: val("cur") });
+      if (check.error) { clear(); btn.disabled = false; msg.textContent = "Password saat ini salah."; return; }
+      const { error } = await sb.auth.updateUser({ password: val("n1") });
+      clear(); btn.disabled = false;
+      if (error) { msg.textContent = "Gagal: " + (/should be different/i.test(error.message) ? "password baru harus berbeda." : /weak|least|short/i.test(error.message) ? "password terlalu lemah — pakai lebih panjang, campur huruf & angka." : error.message); return; }
+      try { await sb.rpc("log_own_password_change"); } catch (_) {}
+      msg.textContent = "Password diganti. Pakai password baru saat masuk berikutnya (di semua komputer).";
+    }
+  } catch (e) { await fail(e); }
+}
+
+// ---------- Rilis APK (026): HP memeriksa versi terbaru, mengunduh, memverifikasi SHA-256, lalu memasang ----------
+const ABI_OF = { arm64: "arm64-v8a", armv7: "armeabi-v7a" };
+let releases = [];
+async function renderReleases() {
+  const { data, error } = await sb.from("app_releases").select("id,version_code,version_name,abi,object_path,sha256,size_bytes,notes,mandatory,active,created_at").order("version_code", { ascending: false }).order("abi");
+  if (error) throw error;
+  releases = data || [];
+  const mb = b => (b / 1048576).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + " MB";
+  // Berkas yang masih tersimpan (Tarik hanya menyembunyikan; Hapus berkas mengosongkan ruang 1 GB paket Free).
+  const stored = new Set();
+  for (const code of [...new Set(releases.map(r => r.version_code))]) {
+    const { data: files, error: listError } = await sb.storage.from("app-releases").list("v" + code, { limit: 20 });
+    if (listError) releases.filter(r => r.version_code === code).forEach(r => stored.add(r.object_path)); // tidak terbaca → anggap masih ada
+    else (files || []).forEach(f => stored.add("v" + code + "/" + f.name));
+  }
+  const storedBytes = releases.filter(r => stored.has(r.object_path)).reduce((a, r) => a + Number(r.size_bytes), 0);
+  $("relView").innerHTML = `
+    <div class="acct new" id="relNew"><b>+ Umumkan versi baru</b>
+      <div class="meta">Pilih berkas dari folder <code>rilis</code> hasil BUILD-RILIS: <code>AI-Tally-v&lt;versi&gt;-arm64.apk</code> dan <code>-armv7.apk</code> (boleh keduanya sekaligus). Maks. 50 MB per berkas.</div>
+      <input type="file" data-c="files" accept=".apk" multiple style="margin-top:6px">
+      <input type="text" data-c="vname" placeholder="Nama versi (mis. 0.3-pembaruan-otomatis)" maxlength="40" ${IS}>
+      <textarea data-c="notes" placeholder="Catatan untuk petugas (opsional, tampil di HP)" maxlength="1000" rows="3" ${IS}></textarea>
+      <label style="display:block;margin-top:6px"><input type="checkbox" data-c="mandatory"> Wajib (HP terus diingatkan sampai memperbarui)</label>
+      <div class="btns"><button class="primary" data-rel="upload">Unggah & umumkan</button></div>
+      <div class="meta msg"></div><progress data-c="bar" max="100" value="0" style="width:100%;display:none"></progress></div>
+    <div class="acct" id="relLink"><b>Tautan pasang tetap (HP baru, buka di Chrome)</b>
+      <div class="meta">Selalu mengunduh versi AKTIF terbaru — tidak perlu dibuat ulang tiap rilis. HP 32-bit lama: pakai tautan kedua. Bila tautan tersebar ke orang lain, tekan <b>Ganti kode</b> (tautan lama langsung tidak berlaku).</div>
+      <div data-c="links" class="meta">memuat…</div>
+      <div class="btns"><button data-rel="copy64">Salin tautan 64-bit</button><button data-rel="copy32">Salin tautan 32-bit</button><button data-rel="rotate">Ganti kode</button></div><div class="meta msg"></div></div>
+    <div class="acct"><b>Rilis</b>${releases.length ? `<table class="ev" style="margin-top:6px"><tr><th>Versi</th><th>Jenis HP</th><th>Ukuran</th><th>Status</th><th></th></tr>${releases.map(r => `<tr data-rid="${r.id}">
+      <td>v${r.version_code}<div class="meta">${esc(r.version_name)} • ${wit(r.created_at)}</div>${r.notes ? `<div class="meta">${esc(r.notes)}</div>` : ""}</td>
+      <td>${r.abi === "arm64-v8a" ? "64-bit (arm64)" : "32-bit (armv7)"}</td><td>${mb(r.size_bytes)}</td>
+      <td>${r.active ? '<span class="pill on">AKTIF</span>' : '<span class="pill off">DITARIK</span>'}${r.mandatory ? ' <span class="pill wait">WAJIB</span>' : ""}</td>
+      <td>${stored.has(r.object_path) ? `<button data-rel="toggle">${r.active ? "Tarik" : "Aktifkan"}</button> <button data-rel="must">${r.mandatory ? "Tidak wajib" : "Wajib"}</button>${r.active ? ' <button data-rel="link">Tautan pasang baru</button>' : ' <button data-rel="purge">Hapus berkas</button>'}` : '<span class="meta">berkas dihapus</span>'}</td></tr>`).join("")}</table>` : '<div class="meta">Belum ada rilis.</div>'}
+      <div class="meta">Berkas APK tersimpan: ${mb(storedBytes)} dari kuota 1 GB paket Free (dipakai bersama foto bukti). Unduhan tiap HP ±42 MB per pembaruan dari kuota egress 5 GB/bulan. Tarik versi lama lalu <b>Hapus berkas</b> untuk mengosongkan ruang.</div><div class="meta msg"></div></div>
+    <div class="note">HP yang sudah masuk akun memeriksa versi AKTIF tertinggi saat aplikasi dibuka (dan tiap 6 jam), menampilkan tombol <b>Unduh & pasang</b> dengan indikator unduhan, memverifikasi SHA-256, lalu Android meminta konfirmasi pasang. Hanya APK rilis bertanda kunci Owner yang dapat menimpa aplikasi rilis; HP dengan versi uji (debug) harus dipasang ulang manual sekali. <b>Tarik</b> versi bermasalah agar HP tidak menawarkannya lagi.</div>`;
+  $("relView").querySelectorAll("button[data-rel]").forEach(b => b.onclick = () => releaseAction(b));
+  if (!IS_OWNER) {
+    $("relNew").innerHTML = '<b>Rilis APK</b><div class="meta">Mengunggah, menarik, mewajibkan, atau menghapus rilis <b>khusus OWNER</b>. Admin tetap bisa menyalin tautan pasang.</div>';
+    $("relView").querySelectorAll('button[data-rel="toggle"],button[data-rel="must"],button[data-rel="purge"],button[data-rel="rotate"]').forEach(b => b.remove());
+  }
+  await showInstallLinks(false);
+}
+
+let installLinks = null;
+async function showInstallLinks(rotate) {
+  const box = $("relLink"); if (!box) return;
+  const { data: code, error } = await sb.rpc("admin_install_code", { p_rotate: rotate });
+  if (error) { box.querySelector("[data-c=links]").textContent = "Tautan belum tersedia: " + error.message; return; }
+  const base = `${SUPABASE_URL}/functions/v1/pasang-apk?k=${code}`;
+  installLinks = { a64: base, a32: base + "&abi=armv7" };
+  box.querySelector("[data-c=links]").innerHTML = `HP 64-bit (hampir semua HP):<br><input type="text" readonly value="${esc(installLinks.a64)}" style="width:100%" onclick="this.select()"><br>HP 32-bit lama:<br><input type="text" readonly value="${esc(installLinks.a32)}" style="width:100%" onclick="this.select()">`;
+}
+
+async function sha256Hex(file) {
+  const buf = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+function uploadWithProgress(path, file, token, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", `${SUPABASE_URL}/storage/v1/object/app-releases/${path}`);
+    x.setRequestHeader("Authorization", "Bearer " + token);
+    x.setRequestHeader("apikey", SUPABASE_KEY);
+    x.setRequestHeader("x-upsert", "false");
+    x.setRequestHeader("Content-Type", "application/vnd.android.package-archive");
+    x.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onload = () => resolve({ status: x.status, body: x.responseText });
+    x.onerror = () => reject(new Error("Koneksi terputus saat mengunggah"));
+    x.send(file);
+  });
+}
+
+async function releaseAction(btn) {
+  const box = btn.closest(".acct"), msg = box.querySelector(".msg"), act = btn.dataset.rel;
+  try {
+    if (act === "copy64" || act === "copy32") {
+      const link = installLinks && (act === "copy64" ? installLinks.a64 : installLinks.a32);
+      if (!link) return;
+      try { await navigator.clipboard.writeText(link); msg.textContent = "Tersalin ✓ — kirim lewat WhatsApp ke petugas."; } catch (_) { msg.textContent = "Salin manual dari kotak di atas."; }
+      return;
+    }
+    if (act === "rotate") {
+      if (!confirm("Ganti kode tautan pasang? Tautan lama yang sudah dibagikan langsung tidak berlaku.")) return;
+      await showInstallLinks(true); msg.textContent = "Kode diganti. Bagikan tautan baru."; return;
+    }
+    if (act === "link") {
+      // Tautan unduh langsung untuk HP BARU (belum ada aplikasi). Berlaku 7 hari; siapa pun yang memegang tautan bisa mengunduh APK,
+      // tetapi aplikasi tetap hanya bisa dipakai dengan akun yang disetujui admin.
+      const r = releases.find(x => String(x.id) === btn.closest("tr").dataset.rid);
+      const name = r.object_path.split("/").pop();
+      const { data, error } = await sb.storage.from("app-releases").createSignedUrl(r.object_path, 7 * 86400, { download: name });
+      if (error) { if (await sessionLost(error)) return; msg.textContent = "Gagal: " + error.message; return; }
+      const until = new Date(Date.now() + 7 * 86400e3);
+      msg.innerHTML = `<b>Tautan pasang baru v${r.version_code} (${r.abi === "arm64-v8a" ? "HP 64-bit" : "HP 32-bit"})</b>, berlaku sampai ${wit(until)}:<br>
+        <input type="text" readonly value="${esc(data.signedUrl)}" style="width:100%;margin-top:4px" onclick="this.select()">
+        <button data-copy>Salin tautan</button> <span class="meta">Kirim lewat WhatsApp ke petugas. Buka di HP → unduh → pasang (izinkan "sumber ini"). Bagikan hanya ke petugas.</span>`;
+      msg.querySelector("[data-copy]").onclick = async () => { try { await navigator.clipboard.writeText(data.signedUrl); msg.querySelector("[data-copy]").textContent = "Tersalin ✓"; } catch (_) { msg.querySelector("input").select(); } };
+      return;
+    }
+    if (act === "purge") {
+      const r = releases.find(x => String(x.id) === btn.closest("tr").dataset.rid);
+      if (r.active) { msg.textContent = "Tarik versi ini dulu."; return; }
+      if (!confirm(`Hapus berkas v${r.version_code} (${r.abi}) dari server? HP tidak bisa lagi mengunduh versi ini. Catatan rilis tetap ada.`)) return;
+      btn.disabled = true;
+      const { error } = await sb.storage.from("app-releases").remove([r.object_path]);
+      if (error) { btn.disabled = false; if (await sessionLost(error)) return; msg.textContent = "Gagal: " + error.message; return; }
+      return renderReleases();
+    }
+    if (act === "toggle" || act === "must") {
+      const r = releases.find(x => String(x.id) === btn.closest("tr").dataset.rid);
+      const patch = act === "toggle" ? { active: !r.active } : { mandatory: !r.mandatory };
+      if (act === "toggle" && r.active && !confirm(`Tarik v${r.version_code} (${r.abi})? HP yang belum memperbarui tidak akan ditawari versi ini lagi.`)) return;
+      btn.disabled = true;
+      const { error } = await sb.from("app_releases").update(patch).eq("id", r.id);
+      if (error) { btn.disabled = false; if (await sessionLost(error)) return; msg.textContent = "Gagal: " + error.message; return; }
+      return renderReleases();
+    }
+    const files = [...box.querySelector("[data-c=files]").files];
+    const vname = box.querySelector("[data-c=vname]").value.trim(), notes = box.querySelector("[data-c=notes]").value.trim();
+    const mandatory = box.querySelector("[data-c=mandatory]").checked, bar = box.querySelector("[data-c=bar]");
+    if (!files.length) { msg.textContent = "Pilih berkas APK."; return; }
+    if (!vname) { msg.textContent = "Isi nama versi."; return; }
+    const parsed = [];
+    for (const f of files) {
+      const m = /^AI-Tally-v(\d{1,9})-(arm64|armv7)\.apk$/.exec(f.name);
+      if (!m) { msg.textContent = `Nama berkas "${f.name}" tidak dikenal. Pakai berkas asli dari folder rilis (AI-Tally-v<versi>-arm64.apk / -armv7.apk).`; return; }
+      if (f.size > 52428800) { msg.textContent = `${f.name} lebih dari 50 MB — tidak dapat diunggah.`; return; }
+      const code = Number(m[1]), abi = ABI_OF[m[2]];
+      if (releases.some(r => r.version_code === code && r.abi === abi)) { msg.textContent = `v${code} ${m[2]} sudah pernah diumumkan. Naikkan versi lalu build ulang.`; return; }
+      parsed.push({ f, code, abi, path: `v${code}/${f.name}` });
+    }
+    if (new Set(parsed.map(p => p.code)).size > 1) { msg.textContent = "Semua berkas harus dari versi yang sama."; return; }
+    const latest = Math.max(0, ...releases.map(r => r.version_code));
+    if (parsed[0].code <= latest && !confirm(`v${parsed[0].code} tidak lebih baru dari v${latest} yang sudah ada. HP yang sudah v${latest} tidak akan menerimanya. Lanjutkan?`)) return;
+    btn.disabled = true; bar.style.display = "block";
+    const { data: s } = await sb.auth.getSession(); const token = s?.session?.access_token;
+    const { data: u } = await sb.auth.getUser();
+    for (const [i, p] of parsed.entries()) {
+      const tag = `(${i + 1}/${parsed.length}) ${p.f.name}`;
+      msg.textContent = `${tag}: menghitung sidik SHA-256…`; bar.value = 0;
+      const sha = await sha256Hex(p.f);
+      msg.textContent = `${tag}: mengunggah…`;
+      let res = await uploadWithProgress(p.path, p.f, token, r => { bar.value = Math.round(r * 100); msg.textContent = `${tag}: mengunggah ${Math.round(r * 100)}% (${(p.f.size * r / 1048576).toFixed(1)} / ${(p.f.size / 1048576).toFixed(1)} MB)`; });
+      if (res.status === 409 || /Duplicate|already exists/i.test(res.body)) {
+        // Sisa unggahan gagal sebelumnya (berkas ada, belum diumumkan): ganti dengan berkas ini.
+        await sb.storage.from("app-releases").remove([p.path]);
+        res = await uploadWithProgress(p.path, p.f, token, r => { bar.value = Math.round(r * 100); });
+      }
+      if (res.status < 200 || res.status > 299) throw new Error(`Unggah ${p.f.name} gagal (HTTP ${res.status}): ${res.body.slice(0, 160)}`);
+      const { error } = await sb.from("app_releases").insert({ version_code: p.code, version_name: vname, abi: p.abi, object_path: p.path, sha256: sha, size_bytes: p.f.size, notes, mandatory, created_by: u.user.id });
+      if (error) throw error;
+    }
+    bar.style.display = "none"; btn.disabled = false;
+    await renderReleases();
+    $("relNew").querySelector(".msg").textContent = `v${parsed[0].code} diumumkan (${parsed.length} berkas). HP akan menawarkan pembaruan saat aplikasi dibuka.`;
+  } catch (e) {
+    btn.disabled = false;
+    if (await sessionLost(e)) return;
+    msg.textContent = "Gagal: " + (e.message || e);
+  }
+}
+
+// ---------- Galeri foto (bukti muat, segel muat, segel tujuan) per lokasi ----------
+// Lokasi: foto MUATAN & SEGEL = gudang asal (tempat muat); SEGEL TUJUAN = tujuan perjalanan. Foto dibuka lewat tautan privat 10 menit.
+let phFilter = { days: "7", wh: "", kind: "", q: "" };
+async function renderGallery() {
+  const since = phFilter.days === "all" ? new Date(Date.now() - 365 * 864e5) : new Date(Date.now() - Number(phFilter.days) * 864e5);
+  const [ev0, seals, plates] = await Promise.all([
+    fetchAll("evidence_photos", "id,session_id,kind,object_path,taken_at", q => q.gte("taken_at", since.toISOString()).order("taken_at", { ascending: false })),
+    fetchAll("trip_seal_photos", "id,trip_id,object_path,taken_at", q => q.gte("taken_at", since.toISOString()).order("taken_at", { ascending: false })).catch(() => []),
+    fetchAll("plate_photos", "id,session_id,plate,object_path,taken_at", q => q.gte("taken_at", since.toISOString()).order("taken_at", { ascending: false })).catch(() => []),
+  ]);
+  const ev = ev0.concat(plates.map(p => ({ ...p, kind: "PLAT" })));
+  const sIds = [...new Set(ev.map(p => p.session_id))], tIds = [...new Set(seals.map(p => p.trip_id))];
+  const sess = new Map(), trs = new Map();
+  for (let i = 0; i < sIds.length; i += 100) (await fetchAll("tally_sessions", "id,mode,vehicle,origin,origin_id,destination,destination_id,officer", q => q.in("id", sIds.slice(i, i + 100)))).forEach(r => sess.set(r.id, r));
+  for (let i = 0; i < tIds.length; i += 100) (await fetchAll("trips", "id,vehicle,origin,destination,destination_id,driver_user_id", q => q.in("id", tIds.slice(i, i + 100)))).forEach(r => trs.set(r.id, r));
+  let items = ev.map(p => { const s = sess.get(p.session_id) || {}; const atOrigin = s.mode !== "BONGKAR";
+      return { path: p.object_path, kind: p.kind, at: p.taken_at, vehicle: s.vehicle || "-", whId: atOrigin ? s.origin_id : s.destination_id, wh: atOrigin ? s.origin : s.destination, by: s.officer || "", route: (s.origin || "") + " → " + (s.destination || "") }; })
+    .concat(seals.map(p => { const t = trs.get(p.trip_id) || {};
+      return { path: p.object_path, kind: "SEGEL_TUJUAN", at: p.taken_at, vehicle: t.vehicle || "-", whId: t.destination_id, wh: t.destination, by: t.driver_user_id ? who(t.driver_user_id) : "", route: (t.origin || "") + " → " + (t.destination || "") }; }));
+  const locs = [...new Map(items.filter(x => x.wh).map(x => [x.whId || x.wh, x.wh])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const q = phFilter.q.trim().toLowerCase();
+  items = items.filter(x => (!phFilter.wh || (x.whId || x.wh) === phFilter.wh) && (!phFilter.kind || x.kind === phFilter.kind) && (!q || x.vehicle.toLowerCase().includes(q)))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 200);
+  const urls = {};
+  for (let i = 0; i < items.length; i += 100) {
+    const { data } = await sb.storage.from("evidence").createSignedUrls(items.slice(i, i + 100).map(x => x.path), 600);
+    (data || []).forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; });
+  }
+  const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`;
+  $("phView").innerHTML = `<div class="filters">
+      <select id="phDays">${opt("1", "24 jam", phFilter.days)}${opt("7", "7 hari", phFilter.days)}${opt("30", "30 hari", phFilter.days)}${opt("all", "1 tahun", phFilter.days)}</select>
+      <select id="phWh">${opt("", "Semua lokasi", phFilter.wh)}${locs.map(([k, n]) => opt(k, n, phFilter.wh)).join("")}</select>
+      <select id="phKind">${opt("", "Semua jenis", phFilter.kind)}${opt("MUATAN", "Muatan", phFilter.kind)}${opt("SEGEL", "Segel (muat)", phFilter.kind)}${opt("SEGEL_TUJUAN", "Segel tujuan", phFilter.kind)}${opt("PLAT", "Plat kendaraan (7 hari)", phFilter.kind)}</select>
+      <input id="phQ" type="text" placeholder="Cari plat" value="${esc(phFilter.q)}">
+      <span class="meta" style="align-self:center">${items.length} foto${items.length === 200 ? " (maks. 200 terbaru)" : ""}</span></div>
+    ${items.length ? `<div class="photos" style="padding:10px 12px">${items.map(x => `<figure>${urls[x.path] ? `<a href="${urls[x.path]}" target="_blank" rel="noopener"><img src="${urls[x.path]}" alt="${esc(photoLabel[x.kind] || x.kind)} ${esc(x.vehicle)}" loading="lazy"></a>` : '<div class="meta">file belum ada</div>'}
+      <figcaption><b>${esc(photoLabel[x.kind] || x.kind)}</b> • ${esc(x.vehicle)}<br>${esc(x.wh || "-")}<br>${wit(x.at)}${x.by ? "<br>" + esc(x.by) : ""}</figcaption></figure>`).join("")}</div>` : '<div class="acct meta">Tidak ada foto yang cocok.</div>'}
+    <div class="note">Lokasi foto muatan & segel = gudang tempat MUAT; segel tujuan = tujuan perjalanan (difoto sopir sebelum segel dibuka). Klik foto untuk ukuran penuh (tautan privat berlaku 10 menit; muat ulang tab bila kedaluwarsa). Foto plat kendaraan (dari pindai plat di HP petugas, mulai APK v31) disimpan 7 hari lalu dihapus otomatis setiap hari pukul 02.00 WIT.</div>`;
+  $("phDays").onchange = e => { phFilter.days = e.target.value; showTab("ph"); };
+  $("phWh").onchange = e => { phFilter.wh = e.target.value; showTab("ph"); };
+  $("phKind").onchange = e => { phFilter.kind = e.target.value; showTab("ph"); };
+  $("phQ").onchange = e => { phFilter.q = e.target.value; showTab("ph"); };
+}
+
+// ---------- v33 (032): Kontainer — input isi, progres keluar/sisa, arahan kerja ke petugas tally ----------
+// Sisa = isi manifest − keluar (sesi MUAT dari kontainer + sesi BONGKAR dari kontainer yang bukan kiriman MUAT; dihitung server).
+// Arahan hanya untuk petugas tally (sopir tidak melihat); tidak wajib; hasil boleh beda dari rencana.
+const ktPill = s => s === "AKTIF" || s === "BARU" ? `<span class="pill wait">${s}</span>` : s === "DIKERJAKAN" ? `<span class="pill on">${s}</span>` : s === "BATAL" ? `<span class="pill bad">${s}</span>` : `<span class="pill off">${esc(s)}</span>`;
+const ktInput = 'style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;width:100%"';
+function ktItemOptions(sel) {
+  return '<option value="">— barang —</option>' + items.filter(i => i.active).map(i => `<option value="${i.id}" ${i.id === sel ? "selected" : ""}>${esc(i.name)} (${i.packaging.toLowerCase()})</option>`).join("");
+}
+function ktItemRow(withKg) {
+  return `<div class="ktrow" style="display:grid;grid-template-columns:${withKg ? "2fr 1fr 1fr" : "2fr 1fr"};gap:6px;margin-top:4px">
+    <select data-r="item" ${ktInput}>${ktItemOptions()}</select>
+    <input type="number" min="0" step="1" data-r="koli" placeholder="colly" ${ktInput}>
+    ${withKg ? `<input type="number" min="0" step="0.1" data-r="kg" placeholder="kg (opsional)" ${ktInput}>` : ""}</div>`;
+}
+function ktReadRows(box) {
+  const rows = [...box.querySelectorAll(".ktrow")].map(r => ({ item_id: r.querySelector("[data-r=item]").value,
+    koli: Number(r.querySelector("[data-r=koli]").value || 0), kg: r.querySelector("[data-r=kg]")?.value }))
+    .filter(r => r.item_id && r.koli > 0);
+  const ids = rows.map(r => r.item_id);
+  if (new Set(ids).size !== ids.length) return "Barang yang sama ditulis dua kali — gabungkan jumlahnya.";
+  return rows;
+}
+// v33 (033): input PER KAPAL, rencana bongkar bertahap (tahap = paralel, ANTRE belum tampil di HP), arahan bebas diubah + log.
+// Tanpa SQL 033 halaman tetap jalan (kapal disimpan sebagai teks di kontainer, tanpa tahap/antre/log).
+let ktEdit = null;      // id arahan yang sedang diubah
+let ktPrefill = null;   // { vessel_id, container_id } untuk "+ arahan" cepat
+const ktNorm = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+function ktShipRow(r = {}) {
+  return `<div class="ktship" style="display:grid;grid-template-columns:1.3fr 1fr 1.6fr .8fr .8fr 34px;gap:6px;margin-top:4px">
+    <input data-r="code" placeholder="No. kontainer" value="${esc(r.code || "")}" maxlength="20" ${ktInput}>
+    <input data-r="bl" placeholder="B/L (ops.)" value="${esc(r.bl || "")}" maxlength="40" ${ktInput}>
+    <select data-r="item" ${ktInput}>${ktItemOptions(r.item_id)}</select>
+    <input type="number" min="0" step="1" data-r="koli" placeholder="colly" value="${r.koli || ""}" ${ktInput}>
+    <input type="number" min="0" step="0.1" data-r="kg" placeholder="kg (ops.)" ${ktInput}>
+    <button data-act="delrow" title="Hapus baris">×</button><div class="meta" data-r="ck" style="grid-column:1/-1;display:none"></div></div>`;
+}
+function ktGuessItem(name) {
+  const n = String(name || "").toLowerCase().trim(); if (!n) return "";
+  const act = items.filter(i => i.active);
+  return (act.find(i => i.name.toLowerCase() === n) || act.find(i => i.name.toLowerCase().includes(n) || n.includes(i.name.toLowerCase())) || {}).id || "";
+}
+async function renderContainers() {
+  const probe = await sb.from("vessels").select("id").limit(1);
+  const has033 = !probe.error;
+  const dirCols = "id,kind,container_id,origin_id,destination_id,vehicle_id,plate,officer_user_id,note,status,created_at,directive_items(item_id,koli)" + (has033 ? ",vessel_id,stage,queued,edited_at" : "");
+  const [c1, c2, c3, c4, c5] = await Promise.all([
+    sb.from("containers").select("id,code_display,vessel,arrived_on,location,bl_no,status,created_at" + (has033 ? ",vessel_id" : "")).order("created_at", { ascending: false }).limit(300),
+    sb.from("container_progress").select("container_id,item_id,item_name,packaging,koli_in,koli_out"),
+    sb.from("directives").select(dirCols).order("created_at", { ascending: false }).limit(300),
+    has033 ? sb.from("vessels").select("id,name,voyage,arrived_on,location,auto_advance,created_at").order("created_at", { ascending: false }).limit(30) : Promise.resolve({ data: [] }),
+    has033 ? sb.from("test_marks").select("kind,ref_id").eq("kind", "KONTAINER") : Promise.resolve({ data: [] }),
+  ]);
+  const err = c1.error || c2.error || c3.error || c4.error;
+  if (err) {
+    if (/relation|does not exist|schema cache/i.test(err.message || "")) { $("ktView").innerHTML = '<div class="acct meta">Fitur kontainer belum aktif di server: jalankan <b>supabase/032_kontainer_arahan.sql</b> dulu.</div>'; return; }
+    throw err;
+  }
+  const conts = c1.data, prog = c2.data, dirs = c3.data, ships = c4.data || [];
+  const testConts = new Set((c5.data || []).map(x => x.ref_id));
+  const real = new Map();
+  if (dirs.length) {
+    const { data: ss } = await sb.from("tally_sessions").select("directive_id,sacks,cartons").in("directive_id", dirs.map(d => d.id));
+    (ss || []).forEach(x => real.set(x.directive_id, (real.get(x.directive_id) || 0) + x.sacks + x.cartons));
+  }
+  const whName = id => warehouses.find(w => w.id === id)?.name || "—";
+  const contCode = id => conts.find(c => c.id === id)?.code_display || "?";
+  const active = conts.filter(c => c.status === "AKTIF");
+  const tallyStaff = [...profiles.values()].filter(p => p.can_tally && p.status === "AKTIF");
+  const open = d => d.status === "BARU" || d.status === "DIKERJAKAN";
+  const pillOf = d => d.queued && d.status === "BARU" ? '<span class="pill off">ANTRE</span>' : ktPill(d.status);
+  const edited = d => d.edited_at ? ` <span class="pill late">DIUBAH ${wit(d.edited_at)}</span>` : "";
+  const planOf = d => (d.directive_items || []).reduce((a, x) => a + x.koli, 0);
+
+  // ---------- Rencana bongkar per kapal ----------
+  let plan = "";
+  if (has033) {
+    const shown = ships.filter(s => conts.some(c => c.vessel_id === s.id && c.status === "AKTIF") || dirs.some(d => d.vessel_id === s.id && open(d)));
+    plan = shown.map(s => {
+      const ds = dirs.filter(d => d.vessel_id === s.id && d.status !== "BATAL").sort((a, b) => a.stage - b.stage || a.created_at.localeCompare(b.created_at));
+      const stages = [...new Set(ds.map(d => d.stage))];
+      const noDir = conts.filter(c => c.vessel_id === s.id && c.status === "AKTIF" && !ds.some(d => d.container_id === c.id && open(d)));
+      const card = d => `<div class="ktcard" data-dir="${d.id}" style="border:1px solid var(--line);border-radius:10px;padding:8px;min-width:230px;flex:1;max-width:340px;${open(d) ? "" : "opacity:.6"}">
+          <div style="display:flex;justify-content:space-between;gap:6px"><b>${esc(d.container_id ? contCode(d.container_id) : whName(d.origin_id))}</b>${pillOf(d)}</div>
+          <div class="meta">${d.kind} → ${esc(whName(d.destination_id))} • ${d.officer_user_id ? esc(profiles.get(d.officer_user_id)?.full_name || "?") : "semua petugas"}</div>
+          <div class="meta">${esc(d.vehicle_id ? (vehicles.find(v => v.id === d.vehicle_id)?.plate_display || "?") : (d.plate || "mobil bebas"))} • ${planOf(d) || "—"} / ${real.get(d.id) || 0} colly${edited(d)}</div>
+          ${open(d) ? `<div class="btns"><button data-act="up" title="Tahap lebih awal">▲</button><button data-act="down" title="Tahap berikut">▼</button>${d.queued ? '<button data-act="start">Mulai sekarang</button>' : d.status === "BARU" ? '<button data-act="queue">Jadikan antre</button>' : ""}<button data-act="edit">Ubah</button><button data-act="cancel">Batalkan</button></div>` : ""}</div>`;
+      return `<div class="acct" data-ship="${s.id}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>Rencana bongkar • ${esc(s.name)}${s.voyage ? " " + esc(s.voyage) : ""}</b>
+          <label class="meta"><input type="checkbox" data-act="auto" ${s.auto_advance ? "checked" : ""}> Tahap berikut mulai otomatis saat tahap sebelumnya selesai</label></div>
+        <div class="meta">${conts.filter(c => c.vessel_id === s.id).length} kontainer • ${esc(s.location || "—")}${s.arrived_on ? " • tiba " + esc(s.arrived_on) : ""}</div>
+        ${stages.map(st => { const g = ds.filter(d => d.stage === st); return `<div style="margin-top:8px;padding-left:8px;border-left:4px solid ${g.some(d => open(d) && !d.queued) ? "var(--teal,#087067)" : "var(--line)"}">
+          <div class="meta"><b>Tahap ${st}</b>${g.length > 1 ? " • " + g.length + " paralel" : ""}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">${g.map(card).join("")}</div></div>`; }).join("") || '<div class="meta" style="margin-top:6px">Belum ada arahan untuk kapal ini.</div>'}
+        ${noDir.length ? `<div class="meta" style="margin-top:8px">Belum diarahkan: ${noDir.map(c => `<button data-act="quick" data-cont="${c.id}">+ arahan ${esc(c.code_display)}</button>`).join(" ")}</div>` : ""}
+        <div class="meta msg"></div></div>`;
+    }).join("");
+  }
+
+  // ---------- Form arahan (buat / ubah) ----------
+  const ed = ktEdit ? dirs.find(d => d.id === ktEdit) : null;
+  if (ktEdit && !ed) ktEdit = null;
+  const pre = ed || ktPrefill || {};
+  const fromVal = pre.container_id ? "K:" + pre.container_id : (pre.origin_id || "");
+  const sel = (a, b) => a && a === b ? "selected" : "";
+  const nextStage = vid => Math.max(0, ...dirs.filter(d => d.vessel_id === vid && open(d)).map(d => d.stage || 1)) + 1;
+  const defStage = ed ? ed.stage : (pre.vessel_id ? (dirs.some(d => d.vessel_id === pre.vessel_id && open(d)) ? nextStage(pre.vessel_id) : 1) : 1);
+  const itemRows = ed && ed.directive_items?.length ? ed.directive_items.map(x => ktItemRow(false).replace(ktItemOptions(), ktItemOptions(x.item_id)).replace('data-r="koli"', `data-r="koli" value="${x.koli}"`)).join("") : ktItemRow(false) + ktItemRow(false);
+  const newDir = `<div class="acct new" id="ktDir"><b>${ed ? "Ubah arahan" + (open(ed) && ed.status === "DIKERJAKAN" ? ' <span class="pill late">sedang DIKERJAKAN</span>' : "") : "+ Arahan kerja ke petugas tally"}</b>
+    ${ed && ed.status === "DIKERJAKAN" ? `<div class="meta">Semua boleh diubah, termasuk kontainer asal. Colly yang sudah ditally (${real.get(ed.id) || 0}) tetap tercatat di sesi & kontainer lamanya. HP petugas menampilkan tanda <b>DIUBAH</b> + jam.</div>` : ""}
+    <div class="grid">
+      <select data-f="kind" ${ktInput}><option value="BONGKAR" ${sel(pre.kind, "BONGKAR")}>BONGKAR (ke gudang)</option><option value="MUAT" ${sel(pre.kind, "MUAT")}>MUAT (ke tujuan)</option></select>
+      <select data-f="from" ${ktInput}><option value="">— asal —</option>${conts.filter(c => c.status === "AKTIF" || "K:" + c.id === fromVal).map(c => `<option value="K:${c.id}" ${sel("K:" + c.id, fromVal)}>Kontainer ${esc(c.code_display)}</option>`).join("")}${warehouses.filter(w => w.active).map(w => `<option value="${w.id}" ${sel(w.id, fromVal)}>${esc(w.name)}</option>`).join("")}</select>
+      <select data-f="to" ${ktInput}><option value="">— tujuan —</option>${warehouses.filter(w => w.active).map(w => `<option value="${w.id}" ${sel(w.id, pre.destination_id)}>${esc(w.name)}</option>`).join("")}</select>
+      <select data-f="vehicle" ${ktInput}><option value="">— mobil (opsional) —</option>${vehicles.filter(v => v.active).map(v => `<option value="${v.id}" ${sel(v.id, pre.vehicle_id)}>${esc(v.plate_display)}</option>`).join("")}</select>
+      <input data-f="plate" placeholder="atau plat mobil sewa (opsional)" maxlength="20" value="${esc(pre.plate || "")}" ${ktInput}>
+      <select data-f="officer" ${ktInput}><option value="">Semua petugas tally</option>${tallyStaff.map(p => `<option value="${p.user_id}" ${sel(p.user_id, pre.officer_user_id)}>${esc(p.full_name)}</option>`).join("")}</select>
+      ${has033 ? `<select data-f="ship" ${ktInput}><option value="">— kapal (opsional) —</option>${ships.map(s => `<option value="${s.id}" ${sel(s.id, pre.vessel_id)}>${esc(s.name)}${s.voyage ? " " + esc(s.voyage) : ""}</option>`).join("")}</select>
+      <select data-f="stage" title="Tahap (tahap sama = paralel)" ${ktInput}>${Array.from({ length: Math.max(20, defStage) }, (_, i) => i + 1).map(n => `<option value="${n}" ${n === defStage ? "selected" : ""}>Tahap ${n}${n === 1 ? " (pertama)" : ""}</option>`).join("")}</select>
+      <select data-f="queued" ${ktInput}><option value="0" ${ed && !ed.queued ? "selected" : ""}>Langsung tampil di HP</option><option value="1" ${(ed ? ed.queued : defStage > 1) ? "selected" : ""}>ANTRE (belum tampil)</option></select>` : ""}
+      <input data-f="note" class="wide" placeholder="Catatan untuk petugas (mis. dahulukan semen)" maxlength="300" value="${esc(pre.note || "")}" ${ktInput}>
+    </div>
+    <div class="meta" style="margin-top:6px">Barang & jumlah rencana (opsional)</div>
+    <div class="ktrows">${itemRows}</div>
+    <div class="btns"><button data-act="row">+ Baris barang</button><button class="primary" data-act="save">${ed ? "Simpan perubahan" : "Kirim arahan"}</button>${ed || ktPrefill ? '<button data-act="reset">Batal</button>' : ""}</div>
+    <div class="meta msg"></div>${ed && has033 ? '<div class="meta" data-c="log" style="margin-top:6px">memuat log…</div>' : ""}</div>`;
+
+  // ---------- Input per kapal ----------
+  const newShip = `<div class="acct new" id="ktShip"><b>+ Input kontainer per kapal</b>
+    <div class="grid">
+      <input data-f="vessel" placeholder="Nama kapal" maxlength="80" ${ktInput}>
+      <input data-f="voyage" placeholder="Voyage (opsional)" maxlength="40" ${ktInput}>
+      <input data-f="arrived" type="date" ${ktInput}>
+      <input data-f="location" placeholder="Lokasi bongkar (mis. Pelabuhan A. Yani)" maxlength="80" ${ktInput}>
+    </div>
+    <details style="margin-top:6px"><summary class="meta">Tempel daftar dari WA/Excel (satu baris per kontainer atau per barang)</summary>
+      <textarea data-f="paste" rows="4" placeholder="MRKU 482 917-3&#10;SEGU1152046	Semen 50 kg	380&#10;SEGU1152046	Gula	40" ${ktInput}></textarea>
+      <div class="meta">Kolom dipisah Tab, titik koma, atau koma: nomor kontainer [; barang ; colly ; B/L]. Kontainer berisi beberapa barang = tulis nomornya di beberapa baris.</div>
+      <div class="btns"><button data-act="paste">Jadikan baris</button></div></details>
+    <div class="meta" style="margin-top:6px">No. kontainer • B/L • jenis barang (daftar Barang) • colly • berat</div>
+    <div class="ktships">${ktShipRow()}${ktShipRow()}${ktShipRow()}</div>
+    <div class="btns"><button data-act="row">+ Baris</button><button class="primary" data-act="save">Simpan semua kontainer</button></div>
+    <div class="meta msg"></div></div>`;
+
+  const dirRow = d => {
+    const p = planOf(d), done = real.get(d.id) || 0;
+    const from = d.container_id ? "Kontainer " + contCode(d.container_id) : whName(d.origin_id);
+    const car = d.vehicle_id ? (vehicles.find(v => v.id === d.vehicle_id)?.plate_display || "?") : (d.plate || "—");
+    const diff = p && done && done !== p ? ` <span class="pill late">beda ${done - p > 0 ? "+" : ""}${done - p}</span>` : "";
+    return `<tr data-dir="${d.id}"><td>${wit(d.created_at)}</td><td>${d.kind}${has033 ? "<br><span class='meta'>tahap " + (d.stage || 1) + "</span>" : ""}</td><td>${esc(from)} → ${esc(whName(d.destination_id))}${d.note ? `<br><span class="meta">${esc(d.note)}</span>` : ""}</td>
+      <td>${esc(car)}</td><td>${d.officer_user_id ? esc(profiles.get(d.officer_user_id)?.full_name || "?") : "semua"}</td>
+      <td>${p || "—"} / ${done}${diff}</td><td>${pillOf(d)}${edited(d)}</td>
+      <td>${open(d) ? '<button data-act="edit">Ubah</button> <button data-act="cancel">Batalkan</button>' : ""}</td></tr>`;
+  };
+  const contCard = c => {
+    const rows = prog.filter(p => p.container_id === c.id);
+    const tin = rows.reduce((a, r) => a + r.koli_in, 0), tout = rows.reduce((a, r) => a + r.koli_out, 0);
+    return `<div class="acct" data-id="${c.id}">
+      <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(c.code_display)}${testConts.has(c.id) ? ' <span class="pill wait">DATA UJI</span>' : ""}</b>${ktPill(c.status)}</div>
+      <div class="meta">${esc(c.vessel || "—")} • ${esc(c.location || "—")}${c.arrived_on ? " • tiba " + esc(c.arrived_on) : ""}${c.bl_no ? " • B/L " + esc(c.bl_no) : ""}</div>
+      <table class="ev" style="margin-top:6px"><tr><th>Barang</th><th>Isi</th><th>Keluar</th><th>Sisa</th></tr>
+      ${rows.map(r => `<tr><td>${esc(r.item_name)}</td><td>${r.koli_in}</td><td>${r.koli_out}</td><td><b>${Math.max(0, r.koli_in - r.koli_out)}</b></td></tr>`).join("")}
+      <tr style="font-weight:600"><td>TOTAL</td><td>${tin}</td><td>${tout}</td><td>${Math.max(0, tin - tout)}</td></tr></table>
+      <div class="btns"><button data-act="status" data-to="${c.status === "AKTIF" ? "SELESAI" : "AKTIF"}">${c.status === "AKTIF" ? "Tandai selesai (habis)" : "Aktifkan lagi"}</button>${has033 ? `<button data-act="test">${testConts.has(c.id) ? "Bukan data uji" : "Tandai data uji"}</button>` : ""}</div>
+      <div class="meta msg"></div></div>`;
+  };
+  $("ktView").innerHTML = (has033 ? "" : '<div class="acct meta">Input per kapal tetap bisa dipakai, tetapi <b>rencana bertahap, antre, log perubahan & data uji</b> aktif setelah <b>supabase/033_kapal_tahap_reset.sql</b> dijalankan.</div>') +
+    plan + newDir + newShip +
+    '<div class="acct"><b>Semua arahan kerja</b><table class="ev" style="margin-top:6px"><tr><th>Dibuat</th><th>Kegiatan</th><th>Asal → tujuan</th><th>Mobil</th><th>Petugas</th><th>Rencana / realisasi colly</th><th>Status</th><th></th></tr>' +
+    (dirs.length ? dirs.map(dirRow).join("") : '<tr><td colspan="8" class="meta">Belum ada arahan.</td></tr>') + '</table><div class="meta msg" id="ktDirMsg"></div></div>' +
+    conts.map(contCard).join("") +
+    '<div class="note">Kontainer dalam tahap yang sama dikerjakan paralel. Arahan ANTRE belum tampil di HP; tahap berikut dibuka otomatis bila semua arahan tahap aktif selesai (atau tekan <b>Mulai sekarang</b>). Arahan boleh diubah kapan saja; HP petugas melihat perubahan saat online (buka daftar sesi) dengan tanda DIUBAH. Arahan hanya untuk petugas tally (sopir tidak melihat).</div>';
+
+  const view = $("ktView");
+  const rerender = async () => { await renderContainers(); };
+  const fail = async (msg, error) => { if (await sessionLost(error)) return; msg.textContent = "Gagal: " + error.message; };
+
+  // log perubahan arahan yang sedang diubah
+  if (ed && has033) {
+    const { data: log } = await sb.from("directive_log").select("at,by_user,change").eq("directive_id", ed.id).order("at", { ascending: false }).limit(30);
+    const box = view.querySelector("#ktDir [data-c=log]");
+    if (box) box.innerHTML = "<b>Log perubahan</b>" + ((log || []).length ? (log || []).map(l => `<div>${wit(l.at)} • ${esc(profiles.get(l.by_user)?.full_name || "sistem")} • ${esc(l.change)}</div>`).join("") : "<div>Belum ada perubahan.</div>");
+  }
+
+  // ----- rencana bongkar: tombol per kartu -----
+  view.querySelectorAll(".acct[data-ship]").forEach(box => {
+    const msg = box.querySelector(".msg");
+    box.querySelector("[data-act=auto]").onchange = async e => {
+      const { error } = await sb.from("vessels").update({ auto_advance: e.target.checked }).eq("id", box.dataset.ship);
+      if (error) return fail(msg, error);
+    };
+    box.querySelectorAll("[data-act=quick]").forEach(b => b.onclick = () => {
+      ktEdit = null; ktPrefill = { vessel_id: box.dataset.ship, container_id: b.dataset.cont, kind: "BONGKAR" };
+      rerender().then(() => $("ktDir")?.scrollIntoView({ behavior: "smooth" }));
+    });
+    box.querySelectorAll(".ktcard[data-dir]").forEach(card => {
+      const d = dirs.find(x => x.id === card.dataset.dir);
+      const upd = async patch => { const { error } = await sb.from("directives").update(patch).eq("id", d.id); if (error) return fail(msg, error); await rerender(); };
+      card.querySelector("[data-act=up]")?.addEventListener("click", () => upd({ stage: Math.max(1, (d.stage || 1) - 1) }));
+      card.querySelector("[data-act=down]")?.addEventListener("click", () => {
+        const g = dirs.filter(x => x.vessel_id === d.vessel_id && x.stage === d.stage && open(x));
+        const last = !dirs.some(x => x.vessel_id === d.vessel_id && x.stage > d.stage && open(x));
+        if (last && g.length === 1) { msg.textContent = "Sudah tahap terakhir."; return; }
+        upd({ stage: Math.min(99, (d.stage || 1) + 1) });
+      });
+      card.querySelector("[data-act=start]")?.addEventListener("click", () => upd({ queued: false }));
+      card.querySelector("[data-act=queue]")?.addEventListener("click", () => upd({ queued: true }));
+      card.querySelector("[data-act=edit]")?.addEventListener("click", () => { ktEdit = d.id; ktPrefill = null; rerender().then(() => $("ktDir")?.scrollIntoView({ behavior: "smooth" })); });
+      card.querySelector("[data-act=cancel]")?.addEventListener("click", async () => { if (!confirm("Batalkan arahan ini? Petugas tidak lagi melihatnya.")) return; upd({ status: "BATAL" }); });
+    });
+  });
+
+  // ----- form arahan -----
+  const dirBox = $("ktDir");
+  dirBox.querySelector("[data-act=row]").onclick = () => dirBox.querySelector(".ktrows").insertAdjacentHTML("beforeend", ktItemRow(false));
+  dirBox.querySelector("[data-act=reset]")?.addEventListener("click", () => { ktEdit = null; ktPrefill = null; rerender(); });
+  const shipSel = dirBox.querySelector("[data-f=ship]");
+  dirBox.querySelector("[data-f=from]").onchange = e => {
+    const c = conts.find(x => "K:" + x.id === e.target.value);
+    if (shipSel && c?.vessel_id && !shipSel.value) shipSel.value = c.vessel_id;
+  };
+  dirBox.querySelector("[data-act=save]").onclick = async ev => {
+    const msg = dirBox.querySelector(".msg"), v = f => dirBox.querySelector(`[data-f=${f}]`)?.value.trim() ?? "";
+    const from = v("from"), to = v("to");
+    if (!from) { msg.textContent = "Pilih asal (kontainer atau gudang)."; return; }
+    if (!to) { msg.textContent = "Pilih tujuan."; return; }
+    if (from === to) { msg.textContent = "Asal dan tujuan tidak boleh sama."; return; }
+    const rows = ktReadRows(dirBox); if (typeof rows === "string") { msg.textContent = rows; return; }
+    const row = { kind: v("kind"), container_id: from.startsWith("K:") ? from.slice(2) : null, origin_id: from.startsWith("K:") ? null : from,
+      destination_id: to, vehicle_id: v("vehicle") || null, plate: v("plate") || null, officer_user_id: v("officer") || null, note: v("note") || null };
+    if (has033) {
+      const st = Number(v("stage") || 1);
+      if (!(st >= 1 && st <= 99)) { msg.textContent = "Tahap 1–99."; return; }
+      Object.assign(row, { vessel_id: v("ship") || conts.find(c => c.id === row.container_id)?.vessel_id || null, stage: st, queued: v("queued") === "1" });
+    }
+    ev.target.disabled = true; msg.textContent = "menyimpan…";
+    if (ed) {
+      const { error } = await sb.from("directives").update(row).eq("id", ed.id);
+      if (error) { ev.target.disabled = false; return fail(msg, error); }
+      const keep = rows.map(r => r.item_id);
+      const gone = (ed.directive_items || []).filter(x => !keep.includes(x.item_id)).map(x => x.item_id);
+      if (gone.length) { const { error: e1 } = await sb.from("directive_items").delete().eq("directive_id", ed.id).in("item_id", gone); if (e1) { ev.target.disabled = false; return fail(msg, e1); } }
+      const changed = rows.filter(r => (ed.directive_items || []).find(x => x.item_id === r.item_id)?.koli !== r.koli);
+      if (changed.length) { const { error: e2 } = await sb.from("directive_items").upsert(changed.map(r => ({ directive_id: ed.id, item_id: r.item_id, koli: r.koli }))); if (e2) { ev.target.disabled = false; return fail(msg, e2); } }
+      ktEdit = null;
+    } else {
+      const { data: d, error } = await sb.from("directives").insert(row).select("id").single();
+      if (error) { ev.target.disabled = false; return fail(msg, error); }
+      if (rows.length) {
+        const { error: e2 } = await sb.from("directive_items").insert(rows.map(r => ({ directive_id: d.id, item_id: r.item_id, koli: r.koli })));
+        if (e2) { msg.textContent = "Arahan terkirim, tetapi barang rencana gagal: " + e2.message; ev.target.disabled = false; return; }
+      }
+      ktPrefill = null;
+    }
+    await rerender();
+  };
+
+  // ----- input per kapal -----
+  const shipBox = $("ktShip");
+  const bindDel = () => shipBox.querySelectorAll("[data-act=delrow]").forEach(b => b.onclick = () => b.closest(".ktship").remove());
+  bindDel();
+  shipBox.querySelector("[data-act=row]").onclick = () => { shipBox.querySelector(".ktships").insertAdjacentHTML("beforeend", ktShipRow()); bindDel(); };
+  shipBox.querySelector("[data-act=paste]").onclick = () => {
+    const lines = shipBox.querySelector("[data-f=paste]").value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    if (!lines.length) return;
+    const list = shipBox.querySelector(".ktships");
+    [...list.querySelectorAll(".ktship")].filter(r => !r.querySelector("[data-r=code]").value.trim()).forEach(r => r.remove());
+    lines.forEach(l => {
+      const p = l.split(/\t|;|,(?=\s*\S)/).map(x => x.trim());
+      list.insertAdjacentHTML("beforeend", ktShipRow({ code: p[0], item_id: ktGuessItem(p[1]), koli: Number(String(p[2] || "").replace(/\D/g, "")) || "", bl: p[3] || "" }));
+    });
+    shipBox.querySelector("[data-f=paste]").value = ""; bindDel();
+  };
+  shipBox.querySelector("[data-act=save]").onclick = async ev => {
+    const msg = shipBox.querySelector(".msg"), v = f => shipBox.querySelector(`[data-f=${f}]`).value.trim();
+    const rows = [...shipBox.querySelectorAll(".ktship")].map(el => ({ el, code: el.querySelector("[data-r=code]").value.trim(), bl: el.querySelector("[data-r=bl]").value.trim(),
+      item_id: el.querySelector("[data-r=item]").value, koli: Number(el.querySelector("[data-r=koli]").value || 0), kg: el.querySelector("[data-r=kg]").value }))
+      .filter(r => r.code || r.item_id || r.koli);
+    if (!rows.length) { msg.textContent = "Isi minimal satu kontainer."; return; }
+    const existing = new Set(conts.map(c => ktNorm(c.code_display)));
+    const groups = new Map(); let bad = 0;
+    rows.forEach(r => {
+      const k = ktNorm(r.code), ck = r.el.querySelector("[data-r=ck]");
+      let why = !/^[A-Z]{4}[0-9]{7}$/.test(k) ? "Format nomor salah (4 huruf + 7 angka)." : existing.has(k) ? "Nomor sudah ada di daftar kontainer." : !r.item_id || !(r.koli > 0) ? "Pilih barang & isi colly." : "";
+      if (!why && groups.get(k)?.items.some(x => x.item_id === r.item_id)) why = "Barang sama dua kali di kontainer ini — gabungkan.";
+      ck.style.display = why ? "block" : "none"; ck.style.color = "#B02020"; ck.textContent = why;
+      if (why) { bad++; return; }
+      const g = groups.get(k) || { code: `${k.slice(0, 4)} ${k.slice(4, 7)} ${k.slice(7, 10)}-${k.slice(10)}`, bl: r.bl, items: [] };
+      if (!g.bl && r.bl) g.bl = r.bl;
+      g.items.push({ item_id: r.item_id, koli: r.koli, weight_kg: r.kg ? Number(r.kg) : null });
+      groups.set(k, g);
+    });
+    if (bad) { msg.textContent = `${bad} baris perlu diperbaiki (tanda merah). Belum ada yang disimpan.`; return; }
+    if (!confirm(`Simpan ${groups.size} kontainer${v("vessel") ? " untuk kapal " + v("vessel") : ""}?`)) return;
+    ev.target.disabled = true; msg.textContent = "menyimpan…";
+    let vesselId = null;
+    if (has033 && v("vessel")) {
+      const { data: s, error } = await sb.from("vessels").insert({ name: v("vessel"), voyage: v("voyage") || null, arrived_on: v("arrived") || null, location: v("location") || null }).select("id").single();
+      if (error) { ev.target.disabled = false; return fail(msg, error); }
+      vesselId = s.id;
+    }
+    let ok = 0; const errs = [];
+    for (const g of groups.values()) {
+      const rec = { code_display: g.code, vessel: v("vessel") ? (v("vessel") + (v("voyage") ? " " + v("voyage") : "")).slice(0, 80) : null, arrived_on: v("arrived") || null, location: v("location") || null, bl_no: g.bl || null };
+      if (vesselId) rec.vessel_id = vesselId;
+      const { data: c, error } = await sb.from("containers").insert(rec).select("id").single();
+      if (error) { errs.push(g.code + ": " + (error.code === "23505" ? "nomor sudah ada" : error.message)); continue; }
+      const { error: e2 } = await sb.from("container_items").insert(g.items.map(x => ({ container_id: c.id, ...x })));
+      if (e2) errs.push(g.code + ": isi gagal (" + e2.message + ")"); else ok++;
+    }
+    if (errs.length) { ev.target.disabled = false; msg.innerHTML = `${ok} tersimpan. Gagal: ${errs.map(esc).join("; ")}`; if (!ok) return; }
+    await rerender();
+    if (vesselId) $("ktView").querySelector(`.acct[data-ship="${vesselId}"]`)?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  // ----- tabel arahan & kartu kontainer -----
+  view.querySelectorAll("tr[data-dir] [data-act=edit]").forEach(b => b.onclick = () => { ktEdit = b.closest("tr").dataset.dir; ktPrefill = null; rerender().then(() => $("ktDir")?.scrollIntoView({ behavior: "smooth" })); });
+  view.querySelectorAll("tr[data-dir] [data-act=cancel]").forEach(b => b.onclick = async () => {
+    if (!confirm("Batalkan arahan ini? Petugas tidak lagi melihatnya.")) return;
+    const { error } = await sb.from("directives").update({ status: "BATAL" }).eq("id", b.closest("tr").dataset.dir);
+    if (error) { $("ktDirMsg").textContent = "Gagal: " + error.message; return; }
+    await rerender();
+  });
+  view.querySelectorAll(".acct[data-id] [data-act=status]").forEach(b => b.onclick = async () => {
+    const box = b.closest(".acct");
+    const { error } = await sb.from("containers").update({ status: b.dataset.to }).eq("id", box.dataset.id);
+    if (error) { box.querySelector(".msg").textContent = "Gagal: " + error.message; return; }
+    await rerender();
+  });
+  view.querySelectorAll(".acct[data-id] [data-act=test]").forEach(b => b.onclick = async () => {
+    const box = b.closest(".acct"), id = box.dataset.id;
+    const q = testConts.has(id) ? sb.from("test_marks").delete().eq("kind", "KONTAINER").eq("ref_id", id) : sb.from("test_marks").insert({ kind: "KONTAINER", ref_id: id });
+    const { error } = await q;
+    if (error) { box.querySelector(".msg").textContent = "Gagal: " + error.message; return; }
+    await rerender();
+  });
+}
+
+// ---------- Reset data (033) — di tab Rilis APK. Hapus permanen: arsip wajib, ketik HAPUS, sandi admin dicek ulang. ----------
+const RESET_KINDS = [["TALLY", "Tally (sesi, catatan, foto bukti)"], ["PERJALANAN", "Perjalanan & GPS"], ["ABSEN", "Absen"], ["KONTAINER", "Kontainer, kapal & arahan"]];
+const RESET_LABEL = { tally_sesi: "Sesi tally", tally_catatan: "Catatan tally", perjalanan: "Perjalanan", gps_rute: "Rute GPS", gps_titik: "Titik GPS", absen: "Absen", kontainer: "Kontainer", arahan: "Arahan", kapal: "Kapal", foto: "Foto" };
+let resetState = { mode: "TRANSAKSI", kinds: ["TALLY", "PERJALANAN", "ABSEN", "KONTAINER"], before: "", archived: false };
+async function renderReset() {
+  let box = $("resetBox");
+  if (!box) { $("relView").insertAdjacentHTML("beforeend", '<div class="acct" id="resetBox" style="border:2px solid #B02020"></div>'); box = $("resetBox"); }
+  if (!IS_OWNER) { box.innerHTML = '<b style="color:#B02020">Reset data</b><div class="meta">Khusus <b>OWNER</b>.</div>'; return; }
+  const probe = await sb.from("reset_log").select("id,at,by_email,mode,kinds,before,counts").order("at", { ascending: false }).limit(10);
+  if (probe.error) { box.innerHTML = '<b>Reset data</b><div class="meta">Aktif setelah <b>supabase/033_kapal_tahap_reset.sql</b> dijalankan.</div>'; return; }
+  const { data: marks } = await sb.from("test_marks").select("kind,ref_id");
+  const testAcc = new Set((marks || []).filter(m => m.kind === "AKUN").map(m => m.ref_id));
+  const s = resetState;
+  const modes = [["TRANSAKSI", "Transaksi saja", "Semua sesi tally, perjalanan, GPS, absen, kontainer & arahan. Master tetap."], ["PILIH", "Pilih per jenis", "Centang jenis data + batas tanggal."], ["UJI", "Hanya data uji", "Data akun bertanda UJI + sesi/perjalanan/kontainer yang ditandai uji."]];
+  box.innerHTML = `<b style="color:#B02020">Reset data (hapus permanen)</b>
+    <div class="meta">Tidak pernah dihapus: barang, gudang, kendaraan, akun & peran, admin, pendaftaran wajah, rilis APK, dan log reset.</div>
+    <div class="btns" style="flex-wrap:wrap">${modes.map(([k, t, d]) => `<button data-mode="${k}" class="${s.mode === k ? "primary" : ""}" title="${esc(d)}">${t}</button>`).join("")}</div>
+    <div class="meta">${esc(modes.find(m => m[0] === s.mode)[2])}</div>
+    ${s.mode === "PILIH" ? `<div style="margin-top:6px">${RESET_KINDS.map(([k, t]) => `<label style="margin-right:12px"><input type="checkbox" data-kind="${k}" ${s.kinds.includes(k) ? "checked" : ""}> ${t}</label>`).join("")}
+      <div style="margin-top:6px">Data sebelum tanggal (WIT, kosong = semua tanggal): <input type="date" data-f="before" value="${esc(s.before)}"></div></div>` : ""}
+    ${s.mode === "UJI" ? `<details style="margin-top:6px" open><summary><b>Akun bertanda UJI</b> (${testAcc.size})</summary><div class="meta">Semua data akun ini dianggap data uji. Sesi tally bisa ditandai uji di tab Sesi; kontainer di tab Kontainer.</div>
+      ${[...profiles.values()].sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => `<label style="display:inline-block;margin:2px 12px 2px 0"><input type="checkbox" data-acc="${p.user_id}" ${testAcc.has(p.user_id) ? "checked" : ""}> ${esc(p.full_name)}</label>`).join("")}</details>` : ""}
+    <div data-c="preview" class="meta" style="margin-top:8px">menghitung…</div>
+    <div class="grid" style="margin-top:8px;grid-template-columns:1fr 1fr 1fr">
+      <div><b>1 · Unduh arsip (wajib)</b><div class="meta">CSV lengkap: sesi & catatan tally (jam s.d. detik), perjalanan, rute GPS, absen, kontainer & arahan. Foto tidak ikut.</div><button data-act="archive">${s.archived ? "✓ Arsip diunduh — unduh lagi" : "Unduh arsip CSV"}</button></div>
+      <div style="background:#FDECEC;border-radius:8px;padding:8px"><b style="color:#B02020">2 · PERINGATAN</b><div class="meta" style="color:#192C39">Penghapusan permanen, tidak bisa dibatalkan. HP yang belum sinkron bisa mengirim ulang data lama setelah reset — pastikan semua HP sudah terkirim.</div></div>
+      <div><b>3 · Konfirmasi</b><input data-f="word" placeholder="Ketik HAPUS" ${IS}><input type="password" data-f="pw" placeholder="Kata sandi akun admin Anda" autocomplete="current-password" ${IS}></div>
+    </div>
+    <div class="btns"><button data-act="go" style="background:#B02020;color:#fff;border:0">Hapus permanen</button></div><div class="meta msg"></div>
+    <details style="margin-top:6px"><summary class="meta">Log reset (${(probe.data || []).length})</summary>${(probe.data || []).map(l => `<div class="meta">${wit(l.at)} • ${esc(l.by_email || "?")} • ${esc(l.mode)} ${esc((l.kinds || []).join(","))}${l.before ? " sebelum " + wit(l.before) : ""} • ${Object.entries(l.counts || {}).filter(([, n]) => n).map(([k, n]) => (RESET_LABEL[k] || k) + " " + n).join(", ") || "tidak ada data"}</div>`).join("") || '<div class="meta">Belum pernah reset.</div>'}</details>`;
+  const msg = box.querySelector(".msg");
+  const args = () => ({ p_mode: s.mode, p_kinds: s.mode === "PILIH" ? s.kinds : null, p_before: s.mode === "PILIH" && s.before ? new Date(s.before + "T00:00:00+09:00").toISOString() : null });
+  const preview = async () => {
+    const pv = box.querySelector("[data-c=preview]");
+    if (s.mode === "PILIH" && !s.kinds.length) { pv.textContent = "Pilih minimal satu jenis data."; return; }
+    const { data, error } = await sb.rpc("admin_reset", { ...args(), p_confirm: null, p_dry: true });
+    if (error) { pv.textContent = "Pratinjau gagal: " + error.message; return; }
+    const c = data.counts || {};
+    pv.innerHTML = "<b>Akan dihapus:</b> " + Object.keys(RESET_LABEL).map(k => `${RESET_LABEL[k]} <b style="color:${c[k] ? "#B02020" : "inherit"}">${(c[k] || 0).toLocaleString("id-ID")}</b>`).join(" • ");
+  };
+  box.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { s.mode = b.dataset.mode; renderReset(); });
+  box.querySelectorAll("[data-kind]").forEach(c => c.onchange = () => { s.kinds = RESET_KINDS.map(k => k[0]).filter(k => box.querySelector(`[data-kind=${k}]`).checked); preview(); });
+  box.querySelector("[data-f=before]")?.addEventListener("change", e => { s.before = e.target.value; preview(); });
+  box.querySelectorAll("[data-acc]").forEach(c => c.onchange = async () => {
+    const q = c.checked ? sb.from("test_marks").insert({ kind: "AKUN", ref_id: c.dataset.acc }) : sb.from("test_marks").delete().eq("kind", "AKUN").eq("ref_id", c.dataset.acc);
+    const { error } = await q; if (error) { msg.textContent = "Gagal menandai: " + error.message; c.checked = !c.checked; return; }
+    renderReset();
+  });
+  box.querySelector("[data-act=archive]").onclick = async ev => {
+    ev.target.disabled = true; msg.textContent = "mengunduh arsip…";
+    try { const n = await resetArchive(); s.archived = true; ev.target.textContent = "✓ Arsip diunduh — unduh lagi"; msg.textContent = `Arsip tersimpan (${n} berkas CSV). Simpan di tempat aman sebelum menghapus.`; }
+    catch (e) { if (await sessionLost(e)) return; msg.textContent = "Arsip gagal: " + (e.message || e); }
+    ev.target.disabled = false;
+  };
+  box.querySelector("[data-act=go]").onclick = async ev => {
+    const word = box.querySelector("[data-f=word]").value, pwEl = box.querySelector("[data-f=pw]"), pw = pwEl.value;
+    if (!s.archived) { msg.textContent = "Langkah 1: unduh arsip CSV dulu."; return; }
+    if (word.trim().toUpperCase() !== "HAPUS") { msg.textContent = "Langkah 3: ketik HAPUS."; return; }
+    if (!pw) { msg.textContent = "Langkah 3: isi kata sandi akun admin Anda."; return; }
+    if (!confirm("Hapus permanen sekarang? Tindakan ini TIDAK bisa dibatalkan.")) return;
+    ev.target.disabled = true; msg.textContent = "memeriksa kata sandi…";
+    const { data: u } = await sb.auth.getUser();
+    const check = await sb.auth.signInWithPassword({ email: u?.user?.email || "", password: pw });
+    pwEl.value = "";
+    if (check.error) { ev.target.disabled = false; msg.textContent = "Kata sandi salah."; return; }
+    msg.textContent = "menghapus data…";
+    const { data, error } = await sb.rpc("admin_reset", { ...args(), p_confirm: "HAPUS", p_dry: false });
+    if (error) { ev.target.disabled = false; if (await sessionLost(error)) return; msg.textContent = "Gagal: " + error.message; return; }
+    const paths = data.paths || []; let removed = 0, left = 0;
+    for (let i = 0; i < paths.length; i += 100) {
+      const { data: rm, error: e2 } = await sb.storage.from("evidence").remove(paths.slice(i, i + 100));
+      if (e2) left += Math.min(100, paths.length - i); else removed += (rm || []).length;
+    }
+    s.archived = false;
+    await renderReset();
+    $("resetBox").querySelector(".msg").textContent = `Selesai. ${Object.entries(data.counts || {}).filter(([, n]) => n).map(([k, n]) => (RESET_LABEL[k] || k) + " " + n).join(", ") || "Tidak ada data yang cocok"}. File foto dihapus: ${removed}${left ? `, gagal ${left} (sisa di penyimpanan, tidak tampil lagi)` : ""}. Tercatat di log reset.`;
+  };
+  await preview();
+}
+
+// Arsip sebelum reset: semua baris (bertahap per 1000) → satu CSV per tabel. Jam ditulis WIT s.d. detik + nilai asli UTC.
+async function resetArchive() {
+  const tables = [["tally_sessions", "sesi-tally"], ["tally_events", "catatan-tally"], ["trips", "perjalanan"], ["track_sessions", "rute-gps"],
+    ["attendance", "absen"], ["containers", "kontainer"], ["container_items", "isi-kontainer"], ["directives", "arahan"], ["directive_items", "barang-arahan"], ["directive_log", "log-arahan"], ["vessels", "kapal"]];
+  const cell = v => { const t = v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v); return /[",\r\n]/.test(t) || /^[=+\-@]/.test(t) ? '"' + (/^[=+\-@]/.test(t) ? "'" : "") + t.replace(/"/g, '""') + '"' : t; };
+  const isTime = v => typeof v === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(v);
+  const witSec = v => new Date(new Date(v).getTime() + 9 * 3600e3).toISOString().replace("T", " ").slice(0, 19) + " WIT";
+  const stamp = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace(/[-:T]/g, "");
+  let files = 0;
+  for (const [tbl, name] of tables) {
+    const rows = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await sb.from(tbl).select("*").range(from, from + 999);
+      if (error) { if (/relation|does not exist|schema cache/i.test(error.message || "")) break; throw error; }
+      rows.push(...data); if (data.length < 1000) break;
+    }
+    if (!rows.length) continue;
+    const head = Object.keys(rows[0]);
+    const lines = [head.join(",")].concat(rows.map(r => head.map(k => cell(isTime(r[k]) ? witSec(r[k]) + " (" + r[k] + ")" : r[k])).join(",")));
+    const text = "\uFEFF" + lines.join("\r\n"), fname = `arsip-${stamp}-${name}.csv`;
+    if (window.AITallyApp && AITallyApp.saveCsv) AITallyApp.saveCsv(fname, text);
+    else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" })); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+    files++;
+    await new Promise(r => setTimeout(r, 400)); // beri jeda agar browser tidak memblokir unduhan beruntun
+  }
+  return files;
+}
+
+// ---------- Panduan admin (bahasa sederhana; buka/tutup per bagian; ada pencarian) ----------
+const PANDUAN = [
+  ["Mulai di sini", `<p>Menu admin dibagi lima grup di kiri: <b>Operasional</b>, <b>Lapangan</b>, <b>Data master</b>, <b>Pengguna</b>, <b>Sistem</b>. Semua jam memakai <b>WIT</b>.</p>
+   <p>Perubahan dari admin (barang, gudang, kendaraan, akun, arahan, kontainer) otomatis sampai ke HP saat aplikasi di HP dibuka dan ada sinyal — tidak perlu pasang ulang.</p>
+   <p><b>OWNER</b> (pemilik) bisa semua menu. <b>Admin</b> bisa semua kecuali: tambah/cabut admin, reset data, dan rilis APK.</p>`],
+  ["Akun: buat, setujui, ganti peran", `<ol><li>Buka <b>Pengguna › Akun</b>.</li>
+   <li><b>Buat akun baru</b>: isi email, nama, pilih SATU peran (Sopir / Petugas tally / Admin*), isi password sementara 2×, tekan Buat. Berikan password langsung ke orangnya.</li>
+   <li>Akun yang <b>daftar sendiri</b> dari aplikasi tampil MENUNGGU → tekan <b>Setujui / aktifkan</b>.</li>
+   <li>Ganti nama/peran → ubah lalu <b>Simpan nama &amp; peran</b>.</li>
+   <li>Lupa password → <b>Setel password sementara…</b>; orangnya menggantinya di aplikasi: Akun › Ganti password.</li></ol>
+   <p class="meta">* Membuat akun Admin khusus OWNER.</p>`],
+  ["Hapus / berhentikan user", `<p>User <b>tidak dihapus</b>, tetapi <b>dinonaktifkan</b> — agar nama petugas di laporan & arsip lama tetap ada.</p>
+   <ol><li><b>Sopir / petugas tally</b>: Pengguna › Akun › cari nama › <b>Nonaktifkan</b>. Akun langsung tidak bisa dipakai di HP. Bisa diaktifkan lagi kapan saja.</li>
+   <li><b>Admin</b>: Pengguna › Admin › <b>Cabut admin</b> (khusus OWNER; owner tidak bisa dicabut).</li>
+   <li>Data uji/latihan akun tersebut bisa dibersihkan lewat <b>Sistem › Rilis APK &amp; reset › Reset data › Hanya data uji</b> (tandai akunnya sebagai UJI).</li></ol>`],
+  ["Aktivitas: siapa yang aktif", `<p><b>Pengguna › Aktivitas</b> menampilkan semua akun: titik <span style="color:#1E9E5A">●</span> aktif ≤ 5 menit, <span style="color:#E0A100">●</span> ≤ 1 jam, <span style="color:#8A97A0">●</span> lebih lama.</p>
+   <ul><li>Perangkat & versi aplikasi — versi <b style="color:#B02020">merah</b> = APK lama, minta update.</li>
+   <li>"n belum terkirim" = data masih di HP. Minta petugas buka aplikasi dengan sinyal.</li>
+   <li>"belum pernah" = akun belum pernah membuka aplikasi versi baru.</li></ul>`],
+  ["Ringkasan, Armada & Pelacakan", `<ul><li><b>Ringkasan</b>: rekap sesi MUAT/BONGKAR per periode dan sesi yang masih terbuka.</li>
+   <li><b>Armada</b>: status semua mobil dan perjalanannya.</li>
+   <li><b>Pelacakan</b>: posisi & rute GPS sopir di peta; pilih rentang tanggal.</li>
+   <li><b>Kendaraan</b>: daftar plat (tambah, ubah, nonaktifkan).</li></ul>`],
+  ["Sesi tally & foto", `<ol><li><b>Operasional › Sesi</b>: semua sesi MUAT/BONGKAR. Ketuk sesi untuk rincian: barang, colly, berat, jam s.d. detik, koreksi, foto.</li>
+   <li><b>Tutup sesi (admin)</b>: untuk sesi tertinggal terbuka (HP rusak/hilang).</li>
+   <li><b>Tandai data uji</b>: untuk sesi latihan (ikut terhapus di Reset › Hanya data uji).</li>
+   <li><b>Ekspor CSV</b> di atas daftar. <b>Foto</b>: galeri bukti per sesi.</li></ol>`],
+  ["Kontainer per kapal & rencana bongkar", `<ol><li><b>Operasional › Kontainer › + Input kontainer per kapal</b>: isi nama kapal sekali, lalu baris kontainer (nomor • B/L • barang • colly). Bisa <b>Tempel daftar</b> dari WA/Excel. Kontainer berisi beberapa barang = tulis nomornya di beberapa baris. Baris merah = perbaiki dulu.</li>
+   <li><b>Rencana bongkar</b> muncul per kapal. Tekan <b>+ arahan &lt;kontainer&gt;</b>, pilih tujuan, petugas, mobil, <b>Tahap</b>.</li>
+   <li>Kontainer di <b>tahap yang sama = dikerjakan bersamaan</b>. Tahap berikut <b>ANTRE</b> (belum tampil di HP) dan terbuka otomatis bila tahap sebelumnya selesai.</li>
+   <li>▲/▼ pindah tahap • <b>Mulai sekarang</b> = tampil di HP sekarang • <b>Ubah</b> = ganti apa saja kapan saja (HP menampilkan "DIUBAH" + jam) • <b>Batalkan</b>.</li>
+   <li>Kartu kontainer menunjukkan isi, keluar, <b>sisa</b>. Habis → <b>Tandai selesai</b>.</li></ol>`],
+  ["Data master: barang & gudang", `<ul><li><b>Barang</b>: nama, kode, kemasan (karung/kardus). Hanya admin yang menambah barang.</li>
+   <li><b>Gudang</b>: gudang sendiri & pembeli (tujuan).</li>
+   <li>Master <b>tidak dihapus</b> — <b>Nonaktifkan</b> agar riwayat tetap utuh.</li></ul>`],
+  ["Wajah & absen", `<p><b>Pengguna › Wajah</b>: setujui/tolak foto wajah daftar, tinjau absen yang ditandai (tidak cocok, lokasi jauh, offline). Isi catatan bila menolak.</p>`],
+  ["Rilis APK (khusus OWNER)", `<ol><li>Di PC jalankan <b>BUILD-RILIS.cmd</b> (ketik sandi kunci rilis sendiri).</li>
+   <li><b>Sistem › Rilis APK &amp; reset › Umumkan versi baru</b>: pilih berkas APK dari folder <i>rilis</i>; tandai <b>wajib</b> bila HP harus update.</li>
+   <li>HP menampilkan kartu PEMBARUAN; petugas tekan pasang. Pantau di <b>Aktivitas</b> siapa yang masih versi lama.</li></ol>`],
+  ["Reset data (khusus OWNER)", `<p><b>Hapus permanen</b> — tidak bisa dibatalkan. Master, akun, admin, dan log reset tidak pernah ikut terhapus.</p>
+   <ol><li>Pilih: <b>Transaksi saja</b> / <b>Pilih per jenis</b> (+ tanggal) / <b>Hanya data uji</b>. Lihat pratinjau jumlah.</li>
+   <li>Pastikan semua HP sudah terkirim (cek <b>Aktivitas</b>).</li>
+   <li><b>Unduh arsip CSV</b> (wajib) → ketik <b>HAPUS</b> → kata sandi akun Anda → <b>Hapus permanen</b>.</li></ol>`],
+  ["Tanya jawab", `<p><b>Data di HP hilang setelah selesai?</b> Normal: 12 jam setelah sesi selesai dan sudah terkirim, HP membersihkan diri; data tetap di admin.</p>
+   <p><b>Perubahan admin tidak muncul di HP?</b> Minta petugas buka aplikasi dengan sinyal (atau tarik ulang daftar).</p>
+   <p><b>Sopir tidak melihat arahan?</b> Benar — arahan hanya untuk petugas tally.</p>
+   <p><b>Lupa password admin?</b> Pengguna › Admin › Ganti password saya (bila masih ingat yang lama). Bila lupa total: OWNER memulihkan lewat dasbor Supabase.</p>`],
+];
+function renderGuide() {
+  const q = ($("guideQ")?.value || "").trim().toLowerCase();
+  const strip = s => s.replace(/<[^>]+>/g, " ").toLowerCase();
+  const words = q.split(/\s+/).filter(Boolean);
+  const list = PANDUAN.filter(([t, b]) => { const s = t.toLowerCase() + " " + strip(b); return words.every(w => s.includes(w)); });
+  if (!$("guideQ")) {
+    $("guideView").innerHTML = `<div class="acct"><b>Panduan admin</b><input id="guideQ" placeholder="Cari, mis. hapus user, kontainer, reset…" ${IS}></div><div id="guideList"></div>`;
+    $("guideQ").oninput = renderGuide;
+  }
+  $("guideList").innerHTML = list.map(([t, b], i) => `<details class="acct" ${q || i === 0 ? "open" : ""}><summary><b>${esc(t)}</b></summary><div style="line-height:1.55;margin-top:6px">${b}</div></details>`).join("")
+    || '<div class="acct meta">Tidak ditemukan. Coba kata lain.</div>';
+}
+
+// ---------- 034: OWNER & Aktivitas ----------
+let IS_OWNER = true;
+// Tanda aktif halaman admin (komputer/HP admin). Gagal = diam (server belum 034 / offline).
+async function webHeartbeat(activity, force) {
+  if (activity) webHeartbeat.activity = activity;
+  const now = Date.now();
+  if (!force && now - (webHeartbeat.last || 0) < 60e3) return;
+  webHeartbeat.last = now;
+  let id = null;
+  try { id = localStorage.getItem("aitally_device_id"); if (!id) { id = "web-" + crypto.randomUUID(); localStorage.setItem("aitally_device_id", id); } } catch (_) { id = id || "web-" + (webHeartbeat.tmp ||= crypto.randomUUID()); }
+  const ua = navigator.userAgent;
+  const name = (window.AITallyApp ? "HP • menu admin" : (/Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : "Browser") + " • " + (/Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /Mac OS/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "lainnya"));
+  try { await sb.rpc("heartbeat", { p_device_id: id, p_platform: "WEB", p_device_name: name, p_app_version: "admin web", p_activity: webHeartbeat.activity || "Admin", p_unsent: 0 }); } catch (_) {}
+}
+let aktFilter = "Semua";
+async function renderActivity() {
+  const [act, rel] = await Promise.all([sb.rpc("admin_activity"), sb.from("app_releases").select("version_code").eq("active", true).order("version_code", { ascending: false }).limit(1)]);
+  if (act.error) {
+    if (/does not exist|schema cache|function/i.test(act.error.message || "")) { $("aktView").innerHTML = '<div class="acct meta">Menu Aktivitas aktif setelah <b>supabase/034_aktivitas_owner.sql</b> dijalankan.</div>'; return; }
+    throw act.error;
+  }
+  const latest = rel.data?.[0]?.version_code || 0;
+  const rows = act.data || [];
+  const now = Date.now();
+  const ageMin = r => r.last_seen ? (now - new Date(r.last_seen).getTime()) / 60e3 : Infinity;
+  const verNo = r => Number((String(r.app_version || "").match(/^v(\d+)/) || [])[1] || 0);
+  const old = r => r.platform === "ANDROID" && latest && verNo(r) && verNo(r) < latest;
+  const ago = r => { const m = ageMin(r); return m === Infinity ? "belum pernah" : m < 1 ? "baru saja" : m < 60 ? Math.floor(m) + " mnt lalu" : m < 1440 ? Math.floor(m / 60) + " jam lalu" : Math.floor(m / 1440) + " hari lalu"; };
+  const roleCls = { OWNER: "wait", ADMIN: "on", MANAGER: "on", TALLY: "off", SOPIR: "off" };
+  const F = { "Semua": () => true, "Online": r => ageMin(r) <= 5, "Admin": r => r.role === "OWNER" || r.role === "ADMIN", "Tally": r => r.role === "TALLY", "Sopir": r => r.role === "SOPIR" };
+  const shown = rows.filter(F[aktFilter] || F["Semua"]);
+  const online = new Set(rows.filter(r => ageMin(r) <= 5).map(r => r.user_id)).size;
+  const tile = (l, n, c) => `<div class="acct" style="flex:1;min-width:150px"><div class="meta">${l}</div><div style="font-size:24px;font-weight:700;color:${c}">${n}</div></div>`;
+  $("aktView").innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap">${tile("Online sekarang (≤ 5 mnt)", online, "#087067")}${tile("HP memakai APK lama", rows.filter(old).length, "#B02020")}${tile("Data belum terkirim", rows.reduce((a, r) => a + (r.unsent || 0), 0), "#764C00")}${tile("Akun belum pernah aktif", rows.filter(r => !r.last_seen).length, "#4A5B67")}</div>
+    <div class="filters">${Object.keys(F).map(k => `<button data-f="${k}" class="${k === aktFilter ? "primary" : ""}">${k}</button>`).join("")}<span class="meta" style="align-self:center">diperbarui ${new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Jayapura" })} WIT • otomatis tiap 1 menit</span></div>
+    <div class="acct"><table class="ev"><tr><th></th><th>Nama</th><th>Peran</th><th>Perangkat</th><th>Versi</th><th>Terakhir aktif</th><th>Keterangan</th></tr>
+    ${shown.map(r => { const m = ageMin(r); return `<tr><td><span style="display:inline-block;width:11px;height:11px;border-radius:6px;background:${m <= 5 ? "#1E9E5A" : m <= 60 ? "#E0A100" : "#B8C2C9"}"></span></td>
+      <td><b>${esc(r.name || "")}</b><div class="meta">${esc(r.email || "")}</div></td><td><span class="pill ${roleCls[r.role] || "off"}">${esc(r.role)}</span>${r.status && r.status !== "AKTIF" ? ` <span class="pill bad">${esc(r.status)}</span>` : ""}</td>
+      <td>${esc(r.device_name || "—")}</td><td style="${old(r) ? "color:#B02020;font-weight:700" : ""}">${esc(r.app_version || "—")}${old(r) ? "<div class='meta'>terbaru v" + latest + "</div>" : ""}</td>
+      <td title="${r.last_seen ? esc(wit(r.last_seen)) : ""}">${ago(r)}${r.last_seen ? `<div class="meta">${esc(wit(r.last_seen))}</div>` : ""}</td>
+      <td>${esc(r.activity || "")}${r.unsent ? ` <span class="pill late">${r.unsent} belum terkirim</span>` : ""}</td></tr>`; }).join("") || '<tr><td colspan="7" class="meta">Tidak ada.</td></tr>'}</table></div>
+    <div class="note">HP mengirim tanda aktif saat aplikasi dibuka dan ±5 menit sekali selama aplikasi terbuka; halaman admin juga. HP dengan APK lama (sebelum v33 0.5.1) belum mengirim tanda aktif sehingga tampil "belum pernah". "Belum terkirim" = sesi tally/absen yang masih di HP — sinkronkan dulu sebelum reset data.</div>`;
+  $("aktView").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { aktFilter = b.dataset.f; renderActivity(); });
+  clearTimeout(renderActivity.t);
+  renderActivity.t = setTimeout(() => { if ($("aktView").style.display !== "none") renderActivity().catch(() => {}); }, 60e3);
+}
+
+async function showTab(name) {
+  const views = { sum: "sumView", track: "trackView", acct: "acctView", ss: "ssView", wh: "whView", vh: "vhView", it: "itView", face: "faceView", fleet: "fleetView", adm: "admView", rel: "relView", ph: "phView", kt: "ktView", akt: "aktView", guide: "guideView" };
+  document.querySelector("aside").classList.toggle("wide", name === "sum");
+  document.body.className = "tab-" + name;
+  webHeartbeat("Admin › " + ($({ sum: "tabSum", track: "tabTrack", acct: "tabAcct", ss: "tabSs", wh: "tabWh", vh: "tabVh", it: "tabIt", face: "tabFace", fleet: "tabFleet", adm: "tabAdm", rel: "tabRel", ph: "tabPh", kt: "tabKt", akt: "tabAkt", guide: "tabGuide" }[name])?.innerText || name).replace(/\s*\(.*$/, "").trim(), false);
+  setTimeout(() => map && map.invalidateSize(), 50);
+  Object.entries(views).forEach(([k, v]) => {
+    $(v).style.display = k === name ? (k === "track" ? "flex" : "block") : "none";
+    $({ sum: "tabSum", track: "tabTrack", acct: "tabAcct", ss: "tabSs", wh: "tabWh", vh: "tabVh", it: "tabIt", face: "tabFace", fleet: "tabFleet", adm: "tabAdm", rel: "tabRel", ph: "tabPh", kt: "tabKt", akt: "tabAkt", guide: "tabGuide" }[k]).classList.toggle("on", k === name);
+  });
+  try {
+    if (name === "acct") renderAccounts();
+    if (name === "sum") { $("sumView").innerHTML = '<div class="acct meta">memuat ringkasan…</div>'; await loadSummary(); }
+    if (name === "ss") { $("ssView").innerHTML = '<div class="acct meta">memuat…</div>'; await loadSessions(); await loadTestSessions().catch(() => {}); renderSessions(); }
+    if (name === "wh" || name === "vh" || name === "it") { await loadCatalog(); name === "wh" ? renderWarehouses() : name === "vh" ? renderVehicles() : renderItems(); }
+    if (name === "face") { $("faceView").innerHTML = '<div class="acct meta">memuat…</div>'; await loadFace(); }
+    if (name === "fleet") { $("fleetView").innerHTML = '<div class="acct meta">memuat…</div>'; await loadFleet(); }
+    if (name === "adm") { $("admView").innerHTML = '<div class="acct meta">memuat…</div>'; await renderAdmins(); }
+    if (name === "ph") { $("phView").innerHTML = '<div class="acct meta">memuat…</div>'; await loadCatalog(); await renderGallery(); }
+    if (name === "rel") { $("relView").innerHTML = '<div class="acct meta">memuat…</div>'; await renderReleases(); if (!profiles.size) await loadProfiles().catch(() => {}); await renderReset().catch(e => { const b = $("resetBox"); if (b) b.innerHTML = "<b>Reset data</b><div class=\"meta\">Gagal memuat: " + esc(e.message || e) + "</div>"; }); }
+    if (name === "guide") renderGuide();
+    if (name === "akt") { $("aktView").innerHTML = '<div class="acct meta">memuat…</div>'; await renderActivity(); }
+    if (name === "kt") { $("ktView").innerHTML = '<div class="acct meta">memuat…</div>'; await loadCatalog(); if (!profiles.size) await loadProfiles().catch(() => {}); await renderContainers(); }
+  } catch (e) {
+    if (await sessionLost(e)) return;
+    $(views[name]).innerHTML = '<div class="acct meta">Gagal memuat: ' + esc(e.message || e) + "</div>";
+  }
+}
+$("tabTrack").onclick = () => showTab("track");
+$("tabSum").onclick = () => showTab("sum");
+$("tabAcct").onclick = () => showTab("acct");
+$("tabWh").onclick = () => showTab("wh");
+$("tabSs").onclick = () => showTab("ss");
+$("tabVh").onclick = () => showTab("vh");
+$("tabIt").onclick = () => showTab("it");
+$("tabFace").onclick = () => showTab("face");
+$("tabFleet").onclick = () => showTab("fleet");
+$("tabAdm").onclick = () => showTab("adm");
+$("tabRel").onclick = () => showTab("rel");
+$("tabPh").onclick = () => showTab("ph");
+$("tabKt").onclick = () => showTab("kt");
+$("tabAkt").onclick = () => showTab("akt");
+$("tabGuide").onclick = () => showTab("guide");
+
+async function enter() {
+  const { data, error } = await sb.rpc("is_admin");
+  if (error || data !== true) {
+    await sb.auth.signOut();
+    showLogin(error ? "Gagal memeriksa hak admin: " + error.message : "Akun ini belum terdaftar sebagai admin.");
+    return;
+  }
+  // 034: OWNER (kelola admin, reset data, rilis APK). Server belum 034 → perilaku lama (semua admin = penuh).
+  const own = await sb.rpc("is_owner");
+  IS_OWNER = own.error ? true : own.data === true;
+  document.body.dataset.owner = IS_OWNER ? "1" : "0";
+  webHeartbeat("Admin › masuk", true);
+  clearInterval(webHeartbeat.t); webHeartbeat.t = setInterval(() => webHeartbeat(null, true), 5 * 60e3);
+  $("login").style.display = "none";
+  if (!map) initMap();
+  await load();
+  clearInterval(timer);
+  timer = setInterval(load, REFRESH_MS);
+}
+
+function showLogin(msg) {
+  clearInterval(timer);
+  $("login").style.display = "flex";
+  $("loginErr").style.display = msg ? "block" : "none";
+  $("loginErr").textContent = msg || "";
+}
+
+$("loginForm").onsubmit = async e => {
+  e.preventDefault();
+  $("loginBtn").disabled = true;
+  const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+  $("password").value = "";
+  $("loginBtn").disabled = false;
+  if (error) return showLogin("Masuk gagal: " + error.message);
+  enter();
+};
+$("logoutBtn").onclick = async () => { await sb.auth.signOut(); showLogin(); };
+$("refreshBtn").onclick = load;
+$("range").onchange = () => { renderMap.fitted = false; load(); };
+$("allBtn").onclick = () => { selected = null; renderList(); renderMap(true); };
+
+sb.auth.onAuthStateChange(event => { if (event === "SIGNED_OUT" && $("login").style.display !== "flex") showLogin("Sesi admin berakhir. Silakan masuk lagi."); });
+sb.auth.getSession().then(({ data }) => data.session ? enter() : showLogin());
+</script>
+<script>
+// Versi web (HTTPS): bisa dipasang sebagai aplikasi dari Edge/Chrome. Selalu mengambil versi terbaru bila online.
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>

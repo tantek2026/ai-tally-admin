@@ -191,6 +191,14 @@
     html.mob .hkpi { grid-template-columns:1fr 1fr; }
     html.mob .hkpi button { min-height:120px; } html.mob .hkpi .v { font-size:34px; }
   }
+  /* PC / layar lebar dalam tampilan sederhana: isi dibatasi agar mudah dibaca; peta tetap lebar. */
+  @media (min-width: 1200px) {
+    html.mob aside > .panel, html.mob #acctView, html.mob #mseg { max-width:1180px; width:100%; margin-left:auto; margin-right:auto; }
+    html.mob header { padding-left:20px; }
+    html.mob #mnav button { min-height:84px; font-size:13.5px; }
+    html.mob #msheet.open { left:96px; }
+    html.mob #msheet .mbody { max-width:760px; }
+  }
 </style>
 </head>
 <body class="tab-track">
@@ -220,6 +228,7 @@
   <div id="mtitle">Admin</div>
   <div class="spacer"></div>
   <span id="status">—</span>
+  <button id="simpleBtn" style="display:none" title="Tampilan sederhana: Beranda, Lapangan, Kontainer, Lainnya">Tampilan sederhana</button>
   <button id="refreshBtn">Muat ulang</button>
   <button id="logoutBtn">Keluar</button>
 </header>
@@ -2021,8 +2030,15 @@ function renderGuide() {
 // ---------- Mode HP: judul menu, navigasi bawah, menu lengkap (menyalin tombol tab yang ada; isi & hak akses tetap) ----------
 // Tampilan HP juga dipakai di dalam aplikasi Android (termasuk tablet, mis. Huawei MatePad) dan di layar sentuh ≤ 900 px,
 // bukan hanya layar ≤ 760 px. Caranya: aturan CSS "(max-width: 760px)" dijadikan berlaku untuk semua ukuran.
-const FORCE_MOBILE = !!window.AITallyApp || /[?&]hp\b/.test(location.search) ||
-  (window.matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) <= 900);
+// 1 Des 20:25: PC juga memakai tampilan sederhana (seperti tablet landscape). Tampilan lama tetap bisa dipilih
+// lewat Lainnya › "Tampilan lama (tab)" — disimpan di browser ini saja; ?klasik di alamat juga memaksa tampilan lama.
+let CLASSIC = /[?&]klasik\b/.test(location.search);
+try { CLASSIC = CLASSIC || localStorage.getItem("aitally_classic") === "1"; } catch (_) {}
+const FORCE_MOBILE = !CLASSIC;
+if (CLASSIC && !/[?&]klasik\b/.test(location.search)) {
+  $("simpleBtn").style.display = "";
+  $("simpleBtn").onclick = () => { try { localStorage.removeItem("aitally_classic"); } catch (_) {} location.reload(); };
+}
 if (FORCE_MOBILE) {
   for (const s of document.styleSheets) {
     let rules; try { rules = s.cssRules; } catch (_) { continue; } // lembar gaya luar (Leaflet) tidak boleh dibaca: lewati
@@ -2063,7 +2079,7 @@ function openMenuSheet() {
     ["Data", [["📦", "Data master", "barang • gudang • kendaraan", "it", 0], ["📄", "Laporan & arsip", "ringkasan per periode, foto bukti", "sum", 0]]],
     ["Sistem", [["⬆️", "Pembaruan aplikasi", "umumkan APK, tautan pasang", "rel", 0], ["🔐", "Admin & hak akses", IS_OWNER ? "tambah / cabut admin" : "khusus owner", "adm", 0],
       ["🗑️", "Reset data", IS_OWNER ? "hapus data uji / transaksi" : "khusus owner", "rel#reset", 0], ["❓", "Panduan", "cara pakai admin", "guide", 0]]],
-    ["Akun saya", [["⟳", "Muat ulang data", "", "__refresh", 0], ["⎋", "Keluar", "", "__logout", 0]]],
+    ["Akun saya", [["⟳", "Muat ulang data", "", "__refresh", 0], ...(window.AITallyApp ? [] : [["🖥️", "Tampilan lama (tab)", "kembali ke tampilan PC sebelumnya", "__classic", 0]]), ["⎋", "Keluar", "", "__logout", 0]]],
   ];
   $("msheet").querySelector(".mbody").innerHTML = G.map(([label, rows]) => `<h4>${label}</h4><div class="mlist">${rows.map(([ic, ti, sub, go, n]) =>
     `<button data-go="${go}" ${go.split("#")[0] === cur || (go === "acct" && cur === "face") || (go === "it" && ["wh", "vh"].includes(cur)) || (go === "sum" && cur === "ph") ? 'style="background:var(--teal-soft)"' : ""}><span class="mi">${ic}</span><span class="mt"><b>${ti}</b>${sub ? `<span>${sub}</span>` : ""}</span>${n ? `<span class="mb">${n}</span>` : ""}<span class="mgo">›</span></button>`).join("")}</div>`).join("");
@@ -2072,6 +2088,7 @@ function openMenuSheet() {
     const go = b.dataset.go;
     if (go === "__logout") return $("logoutBtn").click();
     if (go === "__refresh") return $("refreshBtn").click();
+    if (go === "__classic") { try { localStorage.setItem("aitally_classic", "1"); } catch (_) {} return location.reload(); }
     await showTab(go.split("#")[0]);
     if (go === "rel#reset") setTimeout(() => $("resetBox")?.scrollIntoView({ behavior: "smooth" }), 300);
   });

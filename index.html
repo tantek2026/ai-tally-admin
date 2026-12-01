@@ -290,6 +290,7 @@ const $ = id => document.getElementById(id);
 
 let map, layers, trips = [], selected = null, timer = null, profiles = new Map();
 let ptCache = { range: null, byKey: new Map(), lastRecv: null, fullAt: 0 };
+let profilesAt = 0;
 const who = id => profiles.get(id)?.full_name || "HP anonim (uji) " + id.slice(0, 8);
 
 function initMap() {
@@ -341,7 +342,7 @@ async function load() {
   $("status").textContent = "memuat…";
   try {
     const since = new Date(Date.now() - Number($("range").value) * 86400e3).toISOString();
-    await loadProfiles();
+    if (Date.now() - profilesAt > 5 * 60e3 || !profiles.size) { await loadProfiles(); profilesAt = Date.now(); }
     const sessions = await fetchAll("track_sessions", "id,owner_id,tally_session_id,trip_id,started_at,stopped_at,stop_reason,received_at",
       q => q.or(`started_at.gte.${since},stopped_at.is.null,stopped_at.gte.${since}`).order("started_at", { ascending: false }));
     const ids = sessions.map(s => s.id);
@@ -566,13 +567,20 @@ const kindLabel = k => k === "PEMBELI" ? "Pembeli" : k === "POOL" ? "Pool kendar
 const activePill = a => a ? '<span class="pill on">AKTIF</span>' : '<span class="pill off">NONAKTIF</span>';
 
 let policies = [];
+// Kecepatan (1 Des 21:16): 4 permintaan dikirim bersamaan (dulu berurutan). Setelah menyimpan perubahan tetap memakai
+// loadCatalog() (selalu segar); perpindahan menu memakai loadCatalogCached() (simpanan ≤ 5 menit).
+let catalogAt = 0;
 async function loadCatalog() {
-  policies = await fetchAll("attendance_policies", "id,destination_id,origin_id,version,est_minutes,distance_km,terrain_note,pattern,interval_minutes,schedule_minutes,tolerance_minutes,created_at",
-    q => q.eq("active", true).order("created_at", { ascending: false })).catch(() => []);
-  warehouses = await fetchAll("warehouses", "id,code,name,kind,active,updated_at", q => q.order("active", { ascending: false }).order("name"));
-  vehicles = await fetchAll("vehicles", "id,plate_display,plate_key,default_driver_id,active,updated_at", q => q.order("active", { ascending: false }).order("plate_display"));
-  items = await fetchAll("items", "id,code,name,packaging,active,updated_at", q => q.order("active", { ascending: false }).order("name")).catch(() => []);
+  const [p, w, v, it] = await Promise.all([
+    fetchAll("attendance_policies", "id,destination_id,origin_id,version,est_minutes,distance_km,terrain_note,pattern,interval_minutes,schedule_minutes,tolerance_minutes,created_at",
+      q => q.eq("active", true).order("created_at", { ascending: false })).catch(() => []),
+    fetchAll("warehouses", "id,code,name,kind,active,updated_at", q => q.order("active", { ascending: false }).order("name")),
+    fetchAll("vehicles", "id,plate_display,plate_key,default_driver_id,active,updated_at", q => q.order("active", { ascending: false }).order("plate_display")),
+    fetchAll("items", "id,code,name,packaging,active,updated_at", q => q.order("active", { ascending: false }).order("name")).catch(() => []),
+  ]);
+  policies = p; warehouses = w; vehicles = v; items = it; catalogAt = Date.now();
 }
+async function loadCatalogCached() { if (Date.now() - catalogAt > 5 * 60e3 || !warehouses.length) await loadCatalog(); }
 
 // ---------- Barang (R06.1 02b) ----------
 // Kemasan (karung/kardus) adalah sifat barang (keputusan D1). Tidak ada hapus: nonaktifkan agar riwayat tetap merujuk ID yang sama.
@@ -754,11 +762,14 @@ const tripLabel = { MENUNGGU_BERANGKAT: "Menunggu berangkat", DALAM_PERJALANAN: 
 
 async function loadSessions() {
   const since = new Date(Date.now() - Number($("range").value) * 86400e3).toISOString();
-  sessionsCache = await fetchAll("tally_sessions",
-    "id,created_by,device_local_id,mode,vehicle,driver,origin,destination,officer,destination_kind,driver_source,source_session_id,sacks,cartons,event_count,started_at,closed_at,updated_at,admin_close_reason",
-    q => q.or(`started_at.gte.${since},closed_at.is.null`).order("started_at", { ascending: false }));
-  const trips = await fetchAll("trips", "id,driver_user_id,status,departed_at,arrived_at,seal_verified_at,receipt_session_id,receipt_by,receipt_completed_at,admin_close_reason",
-    q => q.order("created_at", { ascending: false }));
+  const [ss, trips] = await Promise.all([
+    fetchAll("tally_sessions",
+      "id,created_by,device_local_id,mode,vehicle,driver,origin,destination,officer,destination_kind,driver_source,source_session_id,sacks,cartons,event_count,started_at,closed_at,updated_at,admin_close_reason",
+      q => q.or(`started_at.gte.${since},closed_at.is.null`).order("started_at", { ascending: false })),
+    fetchAll("trips", "id,driver_user_id,status,departed_at,arrived_at,seal_verified_at,receipt_session_id,receipt_by,receipt_completed_at,admin_close_reason",
+      q => q.order("created_at", { ascending: false })),
+  ]);
+  sessionsCache = ss;
   tripsById = new Map(trips.map(t => [t.id, t]));
 }
 
@@ -847,8 +858,9 @@ async function loadSessionDetail(id) {
   if (!box) return;
   box.innerHTML = '<div class="meta">memuat riwayat & foto…</div>';
   try {
-    const shadowCount = await sb.from("tally_ai_shadow").select("local_id", { count: "exact", head: true }).eq("session_id", id).then(r => r.count || 0, () => 0);
+    const shadowP = sb.from("tally_ai_shadow").select("local_id", { count: "exact", head: true }).eq("session_id", id).then(r => r.count || 0, () => 0);
     const adjustments = await fetchAll("tally_adjustments", "id,item_id,kind,delta,reason,refers_local_event_id,created_by,created_at", q => q.eq("session_id", id).order("created_at")).catch(() => []);
+    const shadowCount = await shadowP;
     const [events, photosMuat, seals, handling] = await Promise.all([
       fetchAll("tally_events", "local_event_id,kind,delta,before_count,after_count,reason,created_at,operation_id,item_id,weight_kg,op_type,corrects_local_event_id,device_id", q => q.eq("session_id", id).order("local_event_id")),
       fetchAll("evidence_photos", "id,kind,object_path,sha256,bytes,width,height,count_revision,taken_at", q => q.eq("session_id", id).order("taken_at")),
@@ -1040,11 +1052,12 @@ const changeLabel = { MENUNGGU: '<span class="pill wait">MENUNGGU JAWABAN SOPIR<
 let fleetTrips = [], fleetChanges = [];
 const segLabel = t => t.trip_kind === "MUATAN" ? "BERMUATAN" : t.empty_segment === "KEMBALI_KOSONG" ? "KEMBALI KOSONG" : t.empty_segment === "PERPINDAHAN_KOSONG" ? "PERPINDAHAN KOSONG" : "KOSONG";
 async function loadFleet() {
-  await loadCatalog();
+  const catP = loadCatalogCached();
   fleetTrips = await fetchAll("trips", "id,driver_user_id,vehicle,vehicle_id,origin,destination,destination_id,status,trip_kind,empty_segment,unload_status,unload_note,unload_reported_at,muat_sacks,muat_cartons,departed_at,arrived_at,created_at,updated_at,note,assigned_by,admin_close_reason",
     q => q.gte("created_at", new Date(Date.now() - 14 * 864e5).toISOString()).order("created_at", { ascending: false }));
   fleetChanges = await fetchAll("trip_destination_changes", "id,trip_id,old_destination,new_destination,note,status,created_at,responded_at,response_note",
     q => q.order("created_at", { ascending: false })).catch(() => []);
+  await catP;
   renderFleet();
 }
 function renderFleet() {
@@ -1130,20 +1143,22 @@ const fmt0 = n => Number(n || 0).toLocaleString("id-ID");
 const fmtKg = n => Number(n || 0).toLocaleString("id-ID", { minimumFractionDigits: 0, maximumFractionDigits: 1 });
 
 async function loadSummary() {
-  await loadCatalog().catch(() => {});
   const [from, to, label] = sumWindow();
   const iso = ms => new Date(ms).toISOString();
-  const sessions = await fetchAll("tally_sessions", "id,mode,vehicle,origin,destination,officer,sacks,cartons,started_at,closed_at,source_session_id",
-    q => q.gte("started_at", iso(from)).lt("started_at", iso(to)).order("started_at", { ascending: false }));
-  const openAll = await fetchAll("tally_sessions", "id", q => q.is("closed_at", null)).catch(() => []);
+  const [, sessions, openAll, trips] = await Promise.all([
+    loadCatalogCached().catch(() => {}),
+    fetchAll("tally_sessions", "id,mode,vehicle,origin,destination,officer,sacks,cartons,started_at,closed_at,source_session_id",
+      q => q.gte("started_at", iso(from)).lt("started_at", iso(to)).order("started_at", { ascending: false })),
+    fetchAll("tally_sessions", "id", q => q.is("closed_at", null)).catch(() => []),
+    fetchAll("trips", "id,status,trip_kind,receipt_session_id,driver_user_id,updated_at", q => q.gte("created_at", iso(Date.now() - 30 * 864e5))).catch(() => []),
+  ]);
   const ids = sessions.map(x => x.id);
-  let events = [], shadows = [];
-  for (let i = 0; i < ids.length; i += 100) {
-    const chunk = ids.slice(i, i + 100);
-    events.push(...await fetchAll("tally_events", "session_id,kind,delta,item_id,weight_kg,op_type,corrects_local_event_id,local_event_id", q => q.in("session_id", chunk)));
-    shadows.push(...await fetchAll("tally_ai_shadow", "session_id", q => q.in("session_id", chunk)).catch(() => []));
-  }
-  const trips = await fetchAll("trips", "id,status,trip_kind,receipt_session_id,driver_user_id,updated_at", q => q.gte("created_at", iso(Date.now() - 30 * 864e5))).catch(() => []);
+  const chunks = []; for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
+  const [evParts, shParts] = await Promise.all([
+    Promise.all(chunks.map(c => fetchAll("tally_events", "session_id,kind,delta,item_id,weight_kg,op_type,corrects_local_event_id,local_event_id", q => q.in("session_id", c)))),
+    Promise.all(chunks.map(c => fetchAll("tally_ai_shadow", "session_id", q => q.in("session_id", c)).catch(() => []))),
+  ]);
+  const events = evParts.flat(), shadows = shParts.flat();
   // Sumber MUAT untuk penerimaan: source_session_id (kiriman) atau trips.receipt_session_id (perjalanan; id trip = id sesi MUAT).
   const srcIds = new Set();
   sessions.filter(x => x.mode === "BONGKAR").forEach(b => { const src = b.source_session_id || trips.find(t => t.receipt_session_id === b.id)?.id; if (src) srcIds.add(src); });
@@ -2200,7 +2215,8 @@ async function renderActivity() {
   renderActivity.t = setTimeout(() => { if ($("aktView").style.display !== "none") renderActivity().catch(() => {}); }, 60e3);
 }
 
-async function showTab(name) {
+const viewAt = {};
+async function showTab(name, force = false) {
   const views = { sum: "sumView", track: "trackView", acct: "acctView", ss: "ssView", wh: "whView", vh: "vhView", it: "itView", face: "faceView", fleet: "fleetView", adm: "admView", rel: "relView", ph: "phView", kt: "ktView", akt: "aktView", guide: "guideView", home: "homeView" };
   document.querySelector("aside").classList.toggle("wide", name === "sum");
   document.body.className = "tab-" + name;
@@ -2211,21 +2227,27 @@ async function showTab(name) {
     $(v).style.display = k === name ? (k === "track" ? "flex" : "block") : "none";
     $({ sum: "tabSum", track: "tabTrack", acct: "tabAcct", ss: "tabSs", wh: "tabWh", vh: "tabVh", it: "tabIt", face: "tabFace", fleet: "tabFleet", adm: "tabAdm", rel: "tabRel", ph: "tabPh", kt: "tabKt", akt: "tabAkt", guide: "tabGuide", home: "tabHome" }[k]).classList.toggle("on", k === name);
   });
+  // Kecepatan: menu yang dibuka < 2 menit lalu ditampilkan langsung dari isi terakhir (tanpa menunggu server).
+  // Tombol "Muat ulang" / menyimpan perubahan tetap mengambil data terbaru.
+  const CACHEABLE = ["sum", "ss", "wh", "vh", "it", "face", "fleet", "adm", "ph", "rel", "home", "kt"];
+  if (!force && CACHEABLE.includes(name) && Date.now() - (viewAt[name] || 0) < 120e3 && $(views[name]).innerHTML.trim()) return;
   try {
     if (name === "acct") renderAccounts();
     if (name === "sum") { $("sumView").innerHTML = '<div class="acct meta">memuat ringkasan…</div>'; await loadSummary(); }
     if (name === "ss") { $("ssView").innerHTML = '<div class="acct meta">memuat…</div>'; await loadSessions(); await loadTestSessions().catch(() => {}); renderSessions(); }
-    if (name === "wh" || name === "vh" || name === "it") { await loadCatalog(); name === "wh" ? renderWarehouses() : name === "vh" ? renderVehicles() : renderItems(); }
+    if (name === "wh" || name === "vh" || name === "it") { await (force ? loadCatalog() : loadCatalogCached()); name === "wh" ? renderWarehouses() : name === "vh" ? renderVehicles() : renderItems(); }
     if (name === "face") { $("faceView").innerHTML = '<div class="acct meta">memuat…</div>'; await loadFace(); }
     if (name === "fleet") { $("fleetView").innerHTML = '<div class="acct meta">memuat…</div>'; await loadFleet(); }
     if (name === "adm") { $("admView").innerHTML = '<div class="acct meta">memuat…</div>'; await renderAdmins(); }
-    if (name === "ph") { $("phView").innerHTML = '<div class="acct meta">memuat…</div>'; await loadCatalog(); await renderGallery(); }
+    if (name === "ph") { $("phView").innerHTML = '<div class="acct meta">memuat…</div>'; await loadCatalogCached(); await renderGallery(); }
     if (name === "rel") { $("relView").innerHTML = '<div class="acct meta">memuat…</div>'; await renderReleases(); if (!profiles.size) await loadProfiles().catch(() => {}); await renderReset().catch(e => { const b = $("resetBox"); if (b) b.innerHTML = "<b>Reset data</b><div class=\"meta\">Gagal memuat: " + esc(e.message || e) + "</div>"; }); }
     if (name === "guide") renderGuide();
     if (name === "home") { $("homeView").innerHTML = '<div class="acct meta">memuat…</div>'; await renderHome(); }
     if (name === "akt") { $("aktView").innerHTML = '<div class="acct meta">memuat…</div>'; await renderActivity(); }
-    if (name === "kt") { $("ktView").innerHTML = '<div class="acct meta">memuat…</div>'; await loadCatalog(); if (!profiles.size) await loadProfiles().catch(() => {}); await renderContainers(); }
+    if (name === "kt") { $("ktView").innerHTML = '<div class="acct meta">memuat…</div>'; await Promise.all([loadCatalogCached(), profiles.size ? null : loadProfiles().catch(() => {})]); await renderContainers(); }
+    viewAt[name] = Date.now();
   } catch (e) {
+    viewAt[name] = 0;
     if (await sessionLost(e)) return;
     $(views[name]).innerHTML = '<div class="acct meta">Gagal memuat: ' + esc(e.message || e) + "</div>";
   }
@@ -2285,7 +2307,12 @@ $("loginForm").onsubmit = async e => {
   enter();
 };
 $("logoutBtn").onclick = async () => { await sb.auth.signOut(); showLogin(); };
-$("refreshBtn").onclick = () => { ptCache.fullAt = 0; load(); };
+$("refreshBtn").onclick = () => {
+  ptCache.fullAt = 0; catalogAt = 0; profilesAt = 0;
+  const cur = (document.body.className.match(/tab-(\w+)/) || [])[1];
+  if (cur && cur !== "track") showTab(cur, true);
+  load();
+};
 $("range").onchange = () => { renderMap.fitted = false; load(); };
 $("allBtn").onclick = () => { selected = null; renderList(); renderMap(true); };
 
